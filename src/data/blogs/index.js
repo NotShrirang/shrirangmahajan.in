@@ -11,6 +11,7 @@ import Llama2Cover from "../../assets/images/blogs/Llama2Explained/cover.png";
 import TensoraxCover from "../../assets/images/blogs/TensoraxExplained/cover.png";
 import TinyGPTCover from "../../assets/images/blogs/TinyGPT/cover.png";
 import InferenceFromScratchCover from "../../assets/images/blogs/InferenceFromScratch/cover.png";
+import TensoraxPart2Cover from "../../assets/images/blogs/TensoraxPart2/cover.png";
 
 const blogs = [
   {
@@ -125,6 +126,24 @@ const blogs = [
     date: "2026-11-28",
     readTime: 18,
     load: () => import("./InferenceFromScratch/InferenceFromScratch.jsx"),
+  },
+  {
+    title: "Writing CUDA Kernels from Scratch, Part 2: Tensor Cores and Flash Attention",
+    slug: "writing-cuda-kernels-from-scratch-part-2-tensor-cores-and-flash-attention",
+    description:
+      "Tensor Core matmul and Flash Attention kernels in CUDA and inline PTX, optimized over 16 benchmarked steps to reach 0.79× of cuDNN, failures included.",
+    image: TensoraxPart2Cover,
+    tags: [
+      "CUDA", "GPU Programming", "Tensor Cores", "Flash Attention",
+      "Matrix Multiplication", "PTX", "Performance Optimization", "Deep Learning",
+    ],
+    about: [
+      "CUDA", "Tensor Cores", "FlashAttention", "Matrix multiplication",
+      "GPU kernel optimization", "PTX",
+    ],
+    date: "2026-11-30",
+    readTime: 22,
+    load: () => import("./TensoraxPart2/TensoraxPart2.jsx"),
   },
 ];
 

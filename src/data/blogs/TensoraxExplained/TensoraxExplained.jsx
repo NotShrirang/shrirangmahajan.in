@@ -25,6 +25,16 @@ const content = (
       , a tensor library I built to learn these concepts. Feel free to explore
       the full implementation there.
     </p>
+    <p>
+      <i>
+        Part 2 is out:{" "}
+        <a href="/blogs/writing-cuda-kernels-from-scratch-part-2-tensor-cores-and-flash-attention">
+          Tensor Cores and Flash Attention
+        </a>
+        , where these kernels move onto Tensor Cores and an attention kernel
+        goes from naive to 0.79× of cuDNN.
+      </i>
+    </p>
 
     <h2>Why GPUs?</h2>
     <p>
@@ -480,6 +490,12 @@ print(x.grad)  # dy/dx = w = 3`}
     <h2>What's Next?</h2>
     <p>If you want to go deeper:</p>
     <ul>
+      <li>
+        <a href="/blogs/writing-cuda-kernels-from-scratch-part-2-tensor-cores-and-flash-attention">
+          Part 2: Tensor Cores and Flash Attention
+        </a>{" "}
+        (the continuation of this post)
+      </li>
       <li>
         <a
           href="https://siboehm.com/articles/22/CUDA-MMM"

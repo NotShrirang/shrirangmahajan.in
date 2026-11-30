@@ -6,6 +6,7 @@ import Llama2Blog from "./blogs/Llama2Explained/Llama2Explained";
 import TensoraxBlog from "./blogs/TensoraxExplained/TensoraxExplained";
 import TinyGPTBlog from "./blogs/TinyGPTPretraining/TinyGPTPretraining";
 import InferenceFromScratchBlog from "./blogs/InferenceFromScratch/InferenceFromScratch";
+import TensoraxPart2Blog from "./blogs/TensoraxPart2/TensoraxPart2";
 
 const blogs = [
     {
@@ -79,6 +80,15 @@ const blogs = [
         tags: InferenceFromScratchBlog.tags,
         date: InferenceFromScratchBlog.date,
         readTime: InferenceFromScratchBlog.readTime,
+    },
+    {
+        title: TensoraxPart2Blog.title,
+        content: TensoraxPart2Blog.content,
+        slug: TensoraxPart2Blog.slug,
+        image: TensoraxPart2Blog.image,
+        tags: TensoraxPart2Blog.tags,
+        date: TensoraxPart2Blog.date,
+        readTime: TensoraxPart2Blog.readTime,
     },
 ];
 
