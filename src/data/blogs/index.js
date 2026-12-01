@@ -141,7 +141,7 @@ const blogs = [
       "CUDA", "Tensor Cores", "FlashAttention", "Matrix multiplication",
       "GPU kernel optimization", "PTX",
     ],
-    date: "2026-11-30",
+    date: "2026-07-30",
     readTime: 22,
     load: () => import("./TensoraxPart2/TensoraxPart2.jsx"),
   },
