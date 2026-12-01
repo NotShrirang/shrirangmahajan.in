@@ -179,7 +179,7 @@ const projects = [
     link: "https://github.com/NotShrirang/tinygpt",
   },
   {
-    title: "LLM Serving Engine",
+    title: "Inference from Scratch",
     featured: true,
     summary: (
       <>

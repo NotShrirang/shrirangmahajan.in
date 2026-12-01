@@ -1550,7 +1550,7 @@ const tags = [
   "Performance Optimization",
   "Deep Learning",
 ];
-const date = "2026-11-30";
+const date = "2026-07-30";
 const readTime = 22;
 
 const TensoraxPart2Blog = new BaseBlog(title, content, slug, cover, tags, date, readTime);

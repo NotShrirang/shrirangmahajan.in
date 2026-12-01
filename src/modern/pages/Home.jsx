@@ -9,7 +9,7 @@ import { education, RESUME_URL } from "../../data/profile";
 import ChatPanel from "../components/ChatPanel";
 import LiveDemo from "../components/LiveDemo";
 
-const featuredProjectTitles = ["LLM Serving Engine", "Tensorax", "TinyGPT", "Kiosk"];
+const featuredProjectTitles = ["Inference from Scratch", "Tensorax", "TinyGPT", "Kiosk"];
 
 // Hand-picked rather than "most recent", so the homepage shows the posts
 // closest to systems and training work.
