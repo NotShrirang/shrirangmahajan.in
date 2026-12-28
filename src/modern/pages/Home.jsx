@@ -420,8 +420,8 @@ export default function Home() {
             </h2>
             <p className={styles.sectionLede}>
               The model I pretrained from scratch on{" "}
-              <strong>2.1B tokens of OpenWebText</strong> using a single RTX
-              3070 Ti, then instruction-tuned on Stanford Alpaca. Click to
+              <strong>3B tokens of FineWeb-Edu</strong> using a single RTX
+              3070 Ti Laptop GPU, then instruction-tuned for chat. Click to
               download the ONNX weights (~536 MB) — inference then runs
               locally via WebGPU (or WASM fallback). Fluent English, often
               wrong facts — it's small.
@@ -443,9 +443,9 @@ export default function Home() {
                 ["Positional", "RoPE + RMSNorm"],
                 ["Vocab", "50,257 (GPT-2 BPE)"],
                 ["Context", "512 tokens"],
-                ["Pretrain", "2.1B tokens · OpenWebText"],
-                ["Hardware", "1× RTX 3070 Ti (8 GB)"],
-                ["SFT", "Stanford Alpaca · 52K"],
+                ["Pretrain", "3B tokens · FineWeb-Edu"],
+                ["Hardware", "1× RTX 3070 Ti Laptop (8 GB)"],
+                ["SFT", "smol-smoltalk + RAG · 495K"],
               ].map(([k, v]) => (
                 <div key={k} className={styles.demoSpecRow}>
                   <dt className={styles.demoSpecKey}>{k}</dt>

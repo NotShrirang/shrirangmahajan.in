@@ -137,7 +137,7 @@ const projects = [
       <>
         A <b>95M-parameter GPT</b> (RoPE, GQA, RMSNorm) pretrained from scratch
         on one <b>8 GB RTX 3070 Ti</b>, using mixed precision, gradient
-        accumulation and fused kernels to fit. Instruction-tuned on Alpaca and
+        accumulation and fused kernels to fit. Instruction-tuned for chat and
         served <b>in your browser</b> through ONNX and WebGPU.
       </>
     ),
@@ -146,13 +146,15 @@ const projects = [
         <li>
           Pretrained <strong>TinyGPT</strong>, a <strong>95M-parameter</strong>{" "}
           GPT (RoPE, GQA, RMSNorm), from scratch in PyTorch on{" "}
-          <strong>2.1B tokens</strong> of OpenWebText on one{" "}
-          <strong>RTX 3070 Ti (8GB VRAM)</strong>, using mixed precision,
-          gradient accumulation and <strong>Liger fused kernels</strong>.
+          <strong>3B tokens</strong> of FineWeb-Edu on one{" "}
+          <strong>RTX 3070 Ti Laptop GPU (8GB VRAM)</strong>, using mixed
+          precision, the <strong>Muon</strong> optimizer and{" "}
+          <strong>Liger fused kernels</strong>. It beats GPT-2 (124M) on most
+          zero-shot benchmarks.
         </li>
         <li>
-          Instruction-tuned it on <b>Stanford Alpaca</b> (
-          <b>val perplexity 7.3</b>), exported it to ONNX, and run it{" "}
+          Instruction-tuned it on <b>495K chat examples</b> (
+          <b>val perplexity 5.2</b>), exported it to ONNX, and run it{" "}
           <b>in the browser via WebGPU</b> on this site.
         </li>
         <li>

@@ -230,33 +230,10 @@ export default function LiveDemo() {
       }
 
       try {
-        // Build a multi-turn chat prompt from the prior conversation so the
-        // model remembers what was just asked. Read from the ref to dodge
-        // stale-closure issues with chained generations from suggestion chips.
-        // Only include completed (non-streaming, non-errored) replies, and
-        // exclude the user/model placeholders we just pushed.
-        const history = messagesRef.current
-          .filter(
-            (m) =>
-              m.id !== userMsg.id &&
-              m.id !== modelMsg.id &&
-              m.text &&
-              !m.streaming &&
-              !m.errored
-          )
-          .map((m) => ({ role: m.role, text: m.text }));
-
-        const { prompt: wrapped, droppedTurns } = mod.fitChatPromptToBudget(
-          history,
-          text
-        );
-        if (droppedTurns > 0) {
-          console.info(
-            `[tinygpt] dropped ${droppedTurns} oldest turn${
-              droppedTurns === 1 ? "" : "s"
-            } to fit the 512-token context.`
-          );
-        }
+        // Single-turn prompt. TinyGPT2.1-Chat was only fine-tuned on single-turn
+        // examples, and with earlier turns in the prompt it tends to answer the
+        // previous question again. So each message is answered on its own.
+        const wrapped = mod.formatInstructionPrompt(text);
 
         const result = await mod.generate({
           prompt: wrapped,

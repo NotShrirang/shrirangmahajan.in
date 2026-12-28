@@ -17,9 +17,10 @@ const SPECS = [
   ["Normalization", "RMSNorm  (ε = 1e-6)"],
   ["Activation", "GELU"],
   ["Weight tying", "lm_head ↔ token_embedding"],
-  ["Pretrain corpus", "OpenWebText  (2.1B tokens)"],
-  ["Hardware", "1 × RTX 3070 Ti  (8 GB)"],
-  ["Instruction tune", "Stanford Alpaca  (52K)"],
+  ["Pretrain corpus", "FineWeb-Edu  (3B tokens)"],
+  ["Optimizer", "Muon + AdamW"],
+  ["Hardware", "1 × RTX 3070 Ti Laptop  (8 GB)"],
+  ["Instruction tune", "smol-smoltalk + RAG + small talk  (495K)"],
 ];
 
 const LINKS = [
@@ -60,9 +61,9 @@ export default function TinyGPT() {
           </h1>
           <p className={styles.heroLede}>
             A <strong>95M-parameter</strong> language model — pretrained
-            from scratch on <strong>2.1B tokens of OpenWebText</strong>{" "}
-            with a single <strong>RTX 3070 Ti (8 GB VRAM)</strong>,
-            instruction-tuned on Stanford Alpaca, and ONNX-converted so it
+            from scratch on <strong>3B tokens of FineWeb-Edu</strong>{" "}
+            with a single <strong>RTX 3070 Ti Laptop GPU (8 GB VRAM)</strong>,
+            instruction-tuned for chat, and ONNX-converted so it
             runs <em>locally in your browser</em>.
           </p>
           <p className={styles.heroFoot}>
@@ -289,9 +290,9 @@ export default function TinyGPT() {
             Fitting a 95M model into <em>8 GB</em> of VRAM.
           </h2>
           <p className={styles.sectionLede}>
-            2.1B tokens of <strong>OpenWebText</strong>, on a single RTX
-            3070 Ti — the same GPU you can buy used for the price of one
-            month of ChatGPT Pro.
+            3B tokens of <strong>FineWeb-Edu</strong> in 16.6 hours, on a
+            single RTX 3070 Ti Laptop GPU — the same GPU you can buy used
+            for the price of one month of ChatGPT Pro.
           </p>
         </div>
 
@@ -381,16 +382,19 @@ export default function TinyGPT() {
             <span className={styles.sectionLabelText}>Instruction tuning</span>
           </div>
           <h2 className={styles.sectionTitle}>
-            <em>Stanford Alpaca</em>, response-only loss.
+            <em>495K chat examples</em>, response-only loss.
           </h2>
         </div>
 
         <div className={styles.twoCol}>
           <div className={styles.prose}>
             <p>
-              After pretraining, the base model was fine-tuned on the{" "}
-              <strong>52K-instruction Stanford Alpaca dataset</strong>{" "}
-              using a standard SFT loop with a critical detail:{" "}
+              After pretraining, the base model was fine-tuned for 2 epochs
+              on <strong>495K examples</strong>: general instructions from{" "}
+              <strong>smol-smoltalk</strong>, answering from documents with
+              citations, and small talk (&ldquo;Hi&rdquo;, &ldquo;Who are
+              you?&rdquo;). It uses a
+              standard SFT loop with a critical detail:{" "}
               <strong>response-only loss masking</strong> — the model is
               only penalized for its predictions after the{" "}
               <code>### Response:</code> marker, not for parroting the
@@ -408,7 +412,7 @@ export default function TinyGPT() {
               stop-token list beneath it. */}
           <aside className={styles.sftCard} aria-hidden="true">
             <div className={styles.sftCardChrome}>
-              <span>alpaca.txt</span>
+              <span>prompt.txt</span>
             </div>
             <pre className={styles.sftCode}>
               <span className={styles.sftMuted}>### Instruction:</span>

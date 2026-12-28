@@ -34,8 +34,10 @@ export const MODEL_CONFIG = {
 
 // URL of the converted ONNX. Uses HuggingFace's /resolve/ endpoint which
 // streams the raw file with CORS enabled.
+// TinyGPT2.1-Chat: FineWeb-Edu pretraining + general SFT. Exported with export_onnx.py in the
+// tinygpt repo, same inputs/outputs as the older tinygpt2_web.onnx.
 export const MODEL_URL =
-  "https://huggingface.co/NotShrirang/tinygpt/resolve/main/tinygpt2_web.onnx";
+  "https://huggingface.co/NotShrirang/tinygpt/resolve/main/tinygpt2_1_chat_web.onnx";
 
 // Approximate model file size for the UI progress display (in MB)
 export const MODEL_SIZE_MB = 536;
