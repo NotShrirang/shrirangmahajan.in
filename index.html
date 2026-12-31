@@ -380,7 +380,14 @@
         <article>
           <h3><a href="https://github.com/NotShrirang/tinygpt">TinyGPT</a></h3>
           <p>
-            A 95M-parameter LLM (RoPE, GQA, RMSNorm) pretrained from scratch in PyTorch on
+            TinyGPT3-369M: a hybrid Gated DeltaNet + gated attention LLM (Qwen3.5 layer layout)
+            pretrained from scratch on ~6B tokens, then tuned with SFT on long multi-turn chats and
+            DPO. It matches Gemma-3-270M on zero-shot benchmarks with about 1000x fewer tokens and
+            runs on CPU. Chat with it at
+            <a href="https://tinygpt.streamlit.app/">tinygpt.streamlit.app</a>.
+          </p>
+          <p>
+            TinyGPT2.1: a 95M-parameter LLM (RoPE, GQA, RMSNorm) pretrained from scratch in PyTorch on
             2.1B tokens on a single RTX 3070 Ti (8 GB VRAM), using mixed precision, gradient
             accumulation and Liger fused kernels. Instruction-tuned on Alpaca (val perplexity
             7.3) and runs in the browser via ONNX + WebGPU; weights on

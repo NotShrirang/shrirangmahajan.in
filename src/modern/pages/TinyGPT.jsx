@@ -23,6 +23,30 @@ const SPECS = [
   ["Instruction tune", "smol-smoltalk + RAG + small talk  (495K)"],
 ];
 
+const SPECS_V3 = [
+  ["Parameters", "369M"],
+  ["Layers", "24  (6 × [3 Gated DeltaNet + 1 attention])"],
+  ["Width", "1024"],
+  ["Linear attention", "Gated DeltaNet · 12 heads × 128"],
+  ["Full attention", "Gated · 8 Q / 2 KV heads × 256"],
+  ["Position", "Partial RoPE  (64 of 256 dims)"],
+  ["FFN", "SwiGLU  (1792)"],
+  ["Context", "2048 tokens"],
+  ["Vocab", "49 152  (SmolLM2 tokenizer)"],
+  ["Pretrain corpus", "~6B tokens  (web, code, math, textbooks, chat)"],
+  ["Optimizer", "Muon + AdamW · WSD schedule"],
+  ["Post-training", "Long multi-turn chat SFT, then DPO"],
+];
+
+const BENCH_V3 = [
+  ["Qwen2.5-0.5B-Instruct", "18T", "56.8"],
+  ["SmolLM2-360M-Instruct", "4T", "51.1"],
+  ["Gemma-3-270M-it", "6T", "47.2"],
+  ["TinyGPT3-369M", "~6B", "47.1"],
+  ["GPT-2 Medium (355M)", "WebText", "45.1"],
+  ["TinyGPT2.1-Chat (95M)", "3B", "41.5"],
+];
+
 const LINKS = [
   {
     label: "GitHub  ·  source code",
@@ -33,7 +57,7 @@ const LINKS = [
     href: "https://huggingface.co/NotShrirang/tinygpt",
   },
   {
-    label: "Streamlit demo  ·  also hosted",
+    label: "Streamlit demo  ·  chat with TinyGPT3-369M",
     href: "https://tinygpt.streamlit.app/",
   },
   {
@@ -44,7 +68,7 @@ const LINKS = [
 
 export default function TinyGPT() {
   useEffect(() => {
-    document.title = "TinyGPT — A 95M LLM trained from scratch";
+    document.title = "TinyGPT: small LLMs trained from scratch";
   }, []);
 
   return (
@@ -60,7 +84,13 @@ export default function TinyGPT() {
             TinyGPT<sup className={styles.heroStar}>*</sup>
           </h1>
           <p className={styles.heroLede}>
-            A <strong>95M-parameter</strong> language model — pretrained
+            A family of language models I pretrain from scratch. The newest,{" "}
+            <a href="#tinygpt3"><strong>TinyGPT3-369M</strong></a>, is a hybrid
+            Gated DeltaNet model that holds a multi-turn chat.
+          </p>
+          <p className={styles.heroLede}>
+            The one below is <strong>TinyGPT2.1</strong>, a{" "}
+            <strong>95M-parameter</strong> language model, pretrained
             from scratch on <strong>3B tokens of FineWeb-Edu</strong>{" "}
             with a single <strong>RTX 3070 Ti Laptop GPU (8 GB VRAM)</strong>,
             instruction-tuned for chat, and ONNX-converted so it
@@ -188,12 +218,105 @@ export default function TinyGPT() {
         <LiveDemo />
       </section>
 
+      {/* ─────────────────────────── TINYGPT3 ─────────────────────────── */}
+      <section className={styles.section} id="tinygpt3">
+        <div className={styles.sectionHead}>
+          <div className={styles.sectionLabel}>
+            <span className={styles.sectionNum}>02</span>
+            <span className={styles.sectionLabelText}>TinyGPT3-369M</span>
+          </div>
+          <h2 className={styles.sectionTitle}>
+            The newest one: a <em>hybrid</em> that remembers the chat.
+          </h2>
+          <p className={styles.sectionLede}>
+            369M parameters with the same layer layout as Qwen3.5: three{" "}
+            <strong>Gated DeltaNet</strong> layers (linear attention with a
+            fixed-size memory) for every one <strong>gated attention</strong>{" "}
+            layer. Pretrained on about <strong>6B tokens</strong>, then tuned
+            on long multi-turn chats and DPO.{" "}
+            <a
+              href="https://tinygpt.streamlit.app/"
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              Chat with it on Streamlit
+            </a>
+            .
+          </p>
+        </div>
+
+        <div className={styles.twoCol}>
+          <div className={styles.prose}>
+            <dl className={styles.specs}>
+              {SPECS_V3.map(([k, v]) => (
+                <div className={styles.specRow} key={k}>
+                  <dt className={styles.specKey}>{k}</dt>
+                  <dd className={styles.specVal}>{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <p style={{ marginTop: "2rem" }}>What changed from TinyGPT2.1:</p>
+            <ul>
+              <li>
+                <strong>Hybrid layers.</strong> Gated DeltaNet keeps a
+                fixed-size state, so memory does not grow with the context.
+                One full attention layer in four handles exact recall.
+              </li>
+              <li>
+                <strong>A real data mix.</strong> FineWeb-Edu, DCLM, code,
+                FineMath, Cosmopedia and SmolTalk, packed with document
+                masking, with Muon and a warmup-stable-decay schedule.
+              </li>
+              <li>
+                <strong>Chat that remembers.</strong> SFT on long chats from
+                UltraChat and WildChat plus 10K &ldquo;memory&rdquo; chats
+                that end with a question about the chat itself, then DPO on
+                12.3K preference pairs (reward accuracy 0.75).
+              </li>
+              <li>
+                <strong>Runs on CPU.</strong> Training uses Triton kernels.
+                For inference there is a plain PyTorch version of Gated
+                DeltaNet that gives the same outputs, so the Streamlit demo
+                runs on a free CPU.
+              </li>
+            </ul>
+            <p>
+              In a 9-turn chat test it recalled the previous question, the
+              user&rsquo;s name and edited its own haiku on request (4 of 5
+              checks). Qwen2.5-0.5B and SmolLM2-360M got 3, Gemma-3-270M
+              got 1.5. It still makes up facts: it is a small model.
+            </p>
+          </div>
+
+          <aside className={styles.refCard}>
+            <div className={styles.refHead}>Zero-shot average · 8 benchmarks</div>
+            <dl className={styles.refList}>
+              {BENCH_V3.map(([name, tokens, avg]) => (
+                <div className={styles.refRow} key={name}>
+                  <dt>
+                    {name.startsWith("TinyGPT3") ? <strong>{name}</strong> : name}
+                  </dt>
+                  <dd>
+                    {avg} · {tokens}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div className={styles.refFoot}>
+              Score · pretraining tokens. MMLU, HellaSwag, ARC-E/C, PIQA,
+              WinoGrande, SciQ, LAMBADA. Matches Gemma-3-270M with about
+              1000× fewer tokens.
+            </div>
+          </aside>
+        </div>
+      </section>
+
       {/* ─────────────────────────── SPECS ─────────────────────────── */}
       <section className={styles.section} id="specs">
         <div className={styles.sectionHead}>
           <div className={styles.sectionLabel}>
-            <span className={styles.sectionNum}>02</span>
-            <span className={styles.sectionLabelText}>Architecture</span>
+            <span className={styles.sectionNum}>03</span>
+            <span className={styles.sectionLabelText}>TinyGPT2.1 architecture</span>
           </div>
           <h2 className={styles.sectionTitle}>
             A modern decoder-only transformer, <em>shrunk down.</em>
@@ -283,8 +406,8 @@ export default function TinyGPT() {
       <section className={styles.section} id="training">
         <div className={styles.sectionHead}>
           <div className={styles.sectionLabel}>
-            <span className={styles.sectionNum}>03</span>
-            <span className={styles.sectionLabelText}>Pretraining</span>
+            <span className={styles.sectionNum}>04</span>
+            <span className={styles.sectionLabelText}>TinyGPT2.1 pretraining</span>
           </div>
           <h2 className={styles.sectionTitle}>
             Fitting a 95M model into <em>8 GB</em> of VRAM.
@@ -378,7 +501,7 @@ export default function TinyGPT() {
       <section className={styles.section} id="sft">
         <div className={styles.sectionHead}>
           <div className={styles.sectionLabel}>
-            <span className={styles.sectionNum}>04</span>
+            <span className={styles.sectionNum}>05</span>
             <span className={styles.sectionLabelText}>Instruction tuning</span>
           </div>
           <h2 className={styles.sectionTitle}>
@@ -445,7 +568,7 @@ export default function TinyGPT() {
       <section className={styles.section} id="onnx">
         <div className={styles.sectionHead}>
           <div className={styles.sectionLabel}>
-            <span className={styles.sectionNum}>05</span>
+            <span className={styles.sectionNum}>06</span>
             <span className={styles.sectionLabelText}>Browser inference</span>
           </div>
           <h2 className={styles.sectionTitle}>
@@ -532,7 +655,7 @@ export default function TinyGPT() {
       <section className={styles.section} id="links">
         <div className={styles.sectionHead}>
           <div className={styles.sectionLabel}>
-            <span className={styles.sectionNum}>06</span>
+            <span className={styles.sectionNum}>07</span>
             <span className={styles.sectionLabelText}>Where it lives</span>
           </div>
           <h2 className={styles.sectionTitle}>

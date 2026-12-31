@@ -109,12 +109,60 @@ function pickPrompts(pool, n = 4, recent = []) {
   return shuffle(candidates).slice(0, n);
 }
 
-// Generate until EOS or context limit — TinyGPT2's block size is 512.
-const MAX_NEW_TOKENS = 512;
-const TEMPERATURE = 0.8;
-const TOP_K = 40;
+/* ──────── Models ────────
+   TinyGPT3 has its own engine (tinygpt3-inference.js). TinyGPT2 and
+   TinyGPT2.1 share one engine (tinygpt-inference.js) and differ only in the
+   ONNX file. Engines are imported on demand so the page stays light. */
+const MODELS = [
+  {
+    id: "tinygpt3",
+    name: "TinyGPT3",
+    params: "369M",
+    sizeMB: 285,
+    blurb:
+      "Hybrid Gated DeltaNet + attention, SFT + DPO on long chats. Remembers what you said earlier.",
+    caveat:
+      "TinyGPT3 follows instructions and keeps track of the chat, but at 369M parameters it still makes up facts.",
+    multiTurn: true,
+  },
+  {
+    id: "tinygpt2.1",
+    name: "TinyGPT2.1 Chat",
+    params: "95M",
+    sizeMB: 536,
+    blurb: "FineWeb-Edu pretraining + chat SFT. Answers each message on its own.",
+    caveat:
+      "At 95M parameters, TinyGPT2.1 speaks English fluently but confidently makes things up.",
+    urlKey: "TINYGPT2_1_URL",
+  },
+  {
+    id: "tinygpt2",
+    name: "TinyGPT2",
+    params: "95M",
+    sizeMB: 536,
+    blurb: "OpenWebText pretraining + Alpaca-style SFT. The first instruction model.",
+    caveat:
+      "TinyGPT2 is the oldest of the three. Expect fluent text with weak instruction following.",
+    urlKey: "TINYGPT2_URL",
+  },
+];
+const DEFAULT_MODEL = MODELS[0].id;
+const modelById = (id) => MODELS.find((m) => m.id === id);
+
+const loadEngine = (model) =>
+  model.id === "tinygpt3"
+    ? import("../lib/tinygpt3-inference.js")
+    : import("../lib/tinygpt-inference.js");
+
+// TinyGPT2 family: generate until EOS or the 512-token context.
+const V2_MAX_NEW_TOKENS = 512;
+const V2_TEMPERATURE = 0.8;
+const V2_TOP_K = 40;
+const V3_MAX_NEW_TOKENS = 400;
 
 export default function LiveDemo() {
+  const [modelId, setModelId] = useState(DEFAULT_MODEL);
+  const [loadedId, setLoadedId] = useState(null); // model whose weights are in memory
   const [phase, setPhase] = useState("idle"); // idle | loading | ready | generating | error
   const [backend, setBackend] = useState(null);
   const [progress, setProgress] = useState({ loaded: 0, total: 0 });
@@ -123,14 +171,14 @@ export default function LiveDemo() {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState([]); // [{ id, role, text, streaming?, tokens?, ms?, tps? }]
   const [prompts, setPrompts] = useState(() => pickPrompts(PROMPT_POOL));
-  // Remember the last couple of rounds of suggestions so a fresh draw
-  // doesn't surface the same questions immediately.
   const recentPromptsRef = useRef([]);
-  // Mirror of `messages` for use inside async closures — avoids reading
-  // stale state when the user submits a follow-up via suggestion chip.
+  // Mirror of `messages` for use inside async closures.
   const messagesRef = useRef([]);
   const abortRef = useRef(false);
   const scrollerRef = useRef(null);
+
+  const model = modelById(modelId);
+  const busy = phase === "loading" || phase === "generating";
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -144,13 +192,11 @@ export default function LiveDemo() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const hasWebGPU =
-        typeof navigator !== "undefined" && !!navigator.gpu;
+      const hasWebGPU = typeof navigator !== "undefined" && !!navigator.gpu;
       let webgpuAdapter = false;
       if (hasWebGPU) {
         try {
-          const a = await navigator.gpu.requestAdapter();
-          webgpuAdapter = !!a;
+          webgpuAdapter = !!(await navigator.gpu.requestAdapter());
         } catch (e) {
           webgpuAdapter = false;
         }
@@ -160,9 +206,7 @@ export default function LiveDemo() {
           checked: true,
           webgpu: webgpuAdapter,
           hardwareConcurrency:
-            (typeof navigator !== "undefined" &&
-              navigator.hardwareConcurrency) ||
-            null,
+            (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || null,
         });
       }
     })();
@@ -178,89 +222,108 @@ export default function LiveDemo() {
     }
   }, [messages, phase]);
 
+  const newChat = useCallback(() => {
+    setMessages([]);
+    setPrompts(pickPrompts(PROMPT_POOL, 4, recentPromptsRef.current));
+  }, []);
+
+  const handleSelectModel = (id) => {
+    if (busy || id === modelId) return;
+    setModelId(id);
+    newChat();
+    setError(null);
+    setPhase(id === loadedId ? "ready" : "idle");
+  };
+
   const handleLoad = useCallback(async () => {
+    const target = modelById(modelId);
     setPhase("loading");
     setError(null);
     setProgress({ loaded: 0, total: 0 });
     try {
-      const mod = await import("../lib/tinygpt-inference.js");
-      const { backend } = await mod.loadModel({ onProgress: setProgress });
-      setBackend(backend);
+      // Free the other engine's model first. Two models at once can run a phone out of memory.
+      if (loadedId && loadedId !== target.id) {
+        const prev = await loadEngine(modelById(loadedId));
+        await (loadedId === "tinygpt3" ? prev.releaseTinyGPT3() : prev.releaseModel());
+        setLoadedId(null);
+      }
+      const mod = await loadEngine(target);
+      const res =
+        target.id === "tinygpt3"
+          ? await mod.loadTinyGPT3({ onProgress: setProgress })
+          : await mod.loadModel({ url: mod[target.urlKey], onProgress: setProgress });
+      setBackend(res.backend);
+      setLoadedId(target.id);
       setPhase("ready");
     } catch (e) {
       console.error(e);
       setError(e?.message || "Failed to load model.");
       setPhase("error");
     }
-  }, []);
+  }, [modelId, loadedId]);
 
   const handleGenerate = useCallback(
     async (overrideInput) => {
       const text = (overrideInput ?? input).trim();
-      if (!text || phase === "generating") return;
+      if (!text || phase !== "ready") return;
+      const target = modelById(modelId);
+      const history = messagesRef.current
+        .filter((m) => !m.errored)
+        .map((m) => ({ role: m.role, text: m.text }));
 
-      // Snapshot turn into the message history.
-      const userMsg = {
-        id: Date.now(),
-        role: "user",
-        text,
-      };
-      const modelMsg = {
-        id: Date.now() + 1,
-        role: "model",
-        text: "",
-        streaming: true,
-      };
+      const userMsg = { id: Date.now(), role: "user", text };
+      const modelMsg = { id: Date.now() + 1, role: "model", text: "", streaming: true };
       flushSync(() => {
         setMessages((prev) => [...prev, userMsg, modelMsg]);
         setInput("");
         setPhase("generating");
       });
-
       abortRef.current = false;
 
       let accumulated = "";
-      let mod;
-      try {
-        mod = await import("../lib/tinygpt-inference.js");
-      } catch (e) {
-        setError("Failed to load inference engine.");
-        setPhase("error");
-        return;
-      }
-
-      try {
-        // Single-turn prompt. TinyGPT2.1-Chat was only fine-tuned on single-turn
-        // examples, and with earlier turns in the prompt it tends to answer the
-        // previous question again. So each message is answered on its own.
-        const wrapped = mod.formatInstructionPrompt(text);
-
-        const result = await mod.generate({
-          prompt: wrapped,
-          maxNewTokens: MAX_NEW_TOKENS,
-          temperature: TEMPERATURE,
-          topK: TOP_K,
-          stopStrings: mod.DEFAULT_STOP_STRINGS,
-          onToken: ({ text: chunk }) => {
-            accumulated += chunk;
-            flushSync(() => {
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === modelMsg.id ? { ...m, text: accumulated } : m
-                )
-              );
-            });
-          },
-          abortSignal: () => abortRef.current,
+      const onToken = ({ text: chunk }) => {
+        accumulated += chunk;
+        flushSync(() => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === modelMsg.id ? { ...m, text: accumulated } : m))
+          );
         });
+      };
+      const abortSignal = () => abortRef.current;
 
+      try {
+        const mod = await loadEngine(target);
+        let result;
+        if (target.id === "tinygpt3") {
+          // Multi-turn: TinyGPT3 was trained on long chats and gets the whole history.
+          result = await mod.generateTinyGPT3({
+            history,
+            userText: text,
+            maxNewTokens: V3_MAX_NEW_TOKENS,
+            onToken,
+            abortSignal,
+          });
+        } else {
+          // Single-turn: the TinyGPT2 models were tuned on single-turn examples and with
+          // earlier turns in the prompt they tend to answer the previous question again.
+          result = await mod.generate({
+            prompt: mod.formatInstructionPrompt(text),
+            url: mod[target.urlKey],
+            maxNewTokens: V2_MAX_NEW_TOKENS,
+            temperature: V2_TEMPERATURE,
+            topK: V2_TOP_K,
+            stopStrings: mod.DEFAULT_STOP_STRINGS,
+            onToken,
+            abortSignal,
+          });
+        }
         flushSync(() => {
           setMessages((prev) =>
             prev.map((m) =>
               m.id === modelMsg.id
                 ? {
                     ...m,
-                    text: accumulated,
+                    text: result.fullText.trim() || accumulated,
                     streaming: false,
                     tokens: result.tokenCount,
                     ms: result.totalMs,
@@ -283,48 +346,96 @@ export default function LiveDemo() {
         });
         setError(e?.message || "Generation failed.");
       }
-
       setPhase("ready");
     },
-    [input, phase]
+    [input, phase, modelId]
   );
 
   const handleStop = () => {
     abortRef.current = true;
   };
 
-  const handleClear = () => {
-    setMessages([]);
-    setPrompts(pickPrompts(PROMPT_POOL, 4, recentPromptsRef.current));
-  };
-
   const handleKeyDown = (e) => {
     // Enter submits, Shift+Enter inserts newline
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (phase !== "generating") handleGenerate();
+      handleGenerate();
     }
   };
 
-  /* ──────── Render helpers ──────── */
-
-  const percent =
-    progress.total > 0 ? (progress.loaded / progress.total) * 100 : 0;
+  const percent = progress.total > 0 ? (progress.loaded / progress.total) * 100 : 0;
+  const backendName = backend === "webgpu" ? "WebGPU" : "WASM";
+  const statusText =
+    phase === "generating"
+      ? "Generating"
+      : phase === "loading"
+      ? "Loading"
+      : phase === "ready"
+      ? `Ready · ${backendName}`
+      : "Not loaded";
 
   return (
     <div className={styles.shell} aria-label="Live TinyGPT demo">
       <p className={styles.caveat}>
-        <span className={styles.caveatLabel}>A note —</span> at 95M
-        parameters, TinyGPT speaks English fluently but{" "}
-        <em>isn't reliable on facts.</em> It will write a coherent sentence
-        about anything, and confidently make things up. Treat it as a
-        coherence demo, not a knowledge model.
+        <span className={styles.caveatLabel}>A note:</span> {model.caveat} Treat it as a
+        demo of what a small model can do, <em>not a source of facts.</em>
       </p>
 
       <div className={styles.frame}>
-        {/* ── IDLE — pre-load CTA ── */}
+        {/* ── Title bar: model picker, status, new chat ── */}
+        <div className={styles.titleBar}>
+          <div className={styles.modelTabs} role="tablist" aria-label="Choose a model">
+            {MODELS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={m.id === modelId}
+                className={`${styles.modelTab} ${m.id === modelId ? styles.modelTabActive : ""}`}
+                onClick={() => handleSelectModel(m.id)}
+                disabled={busy && m.id !== modelId}
+                title={m.blurb}
+              >
+                <span className={styles.modelTabName}>{m.name}</span>
+                <span className={styles.modelTabMeta}>{m.params}</span>
+              </button>
+            ))}
+          </div>
+          <div className={styles.titleRight}>
+            <span className={styles.status}>
+              <span
+                className={`${styles.statusDot} ${
+                  phase === "ready" || phase === "generating" ? styles.statusDotOn : ""
+                }`}
+                aria-hidden="true"
+              />
+              {statusText}
+            </span>
+            <button
+              type="button"
+              className={styles.newChat}
+              onClick={newChat}
+              disabled={phase === "generating" || messages.length === 0}
+              aria-label="Start a new chat"
+            >
+              <span aria-hidden="true">+</span> New chat
+            </button>
+          </div>
+        </div>
+
+        {/* ── IDLE: pre-load card for the selected model ── */}
         {phase === "idle" && (
           <div className={styles.idle}>
+            <div className={styles.modelCard}>
+              <div className={styles.modelCardHead}>
+                <span className={styles.modelCardName}>{model.name}</span>
+                <span className={styles.modelCardMeta}>
+                  {model.params} params · {model.sizeMB} MB
+                </span>
+              </div>
+              <p className={styles.modelCardBlurb}>{model.blurb}</p>
+            </div>
+
             <div className={styles.idleStats}>
               <div className={styles.statBlock}>
                 <div className={styles.statLabel}>Inference</div>
@@ -365,25 +476,21 @@ export default function LiveDemo() {
             </div>
 
             <div className={styles.idleCtaRow}>
-              {/* The visible label is split across spans for layout, which
-                  reads as "Load TinyGPT 536 MB" to a screen reader. Spelling
-                  out the consequence matters here: this starts a 536 MB
-                  download, which is a real cost on a metered connection. */}
+              {/* Spell out the download size for screen readers. It is a real cost on a metered connection. */}
               <button
                 type="button"
                 className={styles.loadCta}
                 onClick={handleLoad}
-                aria-label="Load TinyGPT — downloads a 536 megabyte model file to your device"
+                aria-label={`Load ${model.name}. Downloads a ${model.sizeMB} megabyte model file to your device`}
               >
                 <span className={styles.loadCtaIcon} aria-hidden="true">
                   ▶
                 </span>
-                <span className={styles.loadCtaLabel}>Load TinyGPT</span>
-                <span className={styles.loadCtaSize}>536 MB</span>
+                <span className={styles.loadCtaLabel}>Load {model.name}</span>
+                <span className={styles.loadCtaSize}>{model.sizeMB} MB</span>
               </button>
               <p className={styles.idleHint}>
-                <span aria-hidden="true">↑</span>{" "}
-                Click to download the model and run it locally.
+                <span aria-hidden="true">↑</span> Click to download the model and run it locally.
               </p>
             </div>
           </div>
@@ -394,7 +501,7 @@ export default function LiveDemo() {
           <div className={styles.loading}>
             <div className={styles.loadingLabel}>
               <span className={styles.spinner} aria-hidden="true" />
-              Downloading model
+              Downloading {model.name}
             </div>
             <div className={styles.progressBarOuter}>
               <div
@@ -403,10 +510,12 @@ export default function LiveDemo() {
               />
             </div>
             <div className={styles.progressMeta}>
-              <span>{percent.toFixed(0)}%</span>
+              <span>
+                {(progress.loaded / 1e6).toFixed(0)} / {model.sizeMB} MB · {percent.toFixed(0)}%
+              </span>
             </div>
             <p className={styles.fine}>
-              First load only. Browser cache will keep it for next time.
+              First load only. Your browser cache keeps it for next time.
             </p>
           </div>
         )}
@@ -414,30 +523,15 @@ export default function LiveDemo() {
         {/* ── CHAT ── */}
         {(phase === "ready" || phase === "generating") && (
           <div className={styles.chat}>
-            <div className={styles.chatBar}>
-              <span className={styles.chatBarDot} />
-              <span className={styles.chatBarLabel}>
-                {phase === "generating" ? "Generating" : "Ready"}
-              </span>
-              <span className={styles.chatBarSep}>·</span>
-              <span>{backend === "webgpu" ? "WebGPU" : "WASM"}</span>
-              {messages.length > 0 && phase !== "generating" && (
-                <button
-                  type="button"
-                  className={styles.chatBarClear}
-                  onClick={handleClear}
-                >
-                  Clear chat
-                </button>
-              )}
-            </div>
-
             <div className={styles.transcript} ref={scrollerRef}>
               {messages.length === 0 && (
                 <div className={styles.empty}>
                   <p className={styles.emptyLine}>
-                    <em>Ask anything. Fluent answers, often wrong facts —
-                    that's the trade-off at 95M parameters.</em>
+                    <em>
+                      {model.multiTurn
+                        ? `Chat with ${model.name}. It remembers earlier messages in this chat.`
+                        : `Ask ${model.name} anything. Each message is answered on its own.`}
+                    </em>
                   </p>
                   <div className={styles.suggestions}>
                     {prompts.map((p) => (
@@ -457,23 +551,16 @@ export default function LiveDemo() {
               {messages.map((m) => (
                 <article
                   key={m.id}
-                  className={`${styles.msg} ${
-                    m.role === "user" ? styles.msgUser : styles.msgModel
-                  }`}
+                  className={`${styles.msg} ${m.role === "user" ? styles.msgUser : styles.msgModel}`}
                 >
-                  <div className={styles.msgLabel}>
-                    {m.role === "user" ? "You" : "TinyGPT"}
-                  </div>
+                  <div className={styles.msgLabel}>{m.role === "user" ? "You" : model.name}</div>
                   <div className={styles.msgBody}>
                     {m.text}
-                    {m.streaming && (
-                      <span className={styles.caret} aria-hidden="true" />
-                    )}
+                    {m.streaming && <span className={styles.caret} aria-hidden="true" />}
                   </div>
-                  {m.role === "model" && !m.streaming && m.tokens && (
+                  {m.role === "model" && !m.streaming && m.tokens > 0 && (
                     <div className={styles.msgMeta}>
-                      {m.tokens} tok · {(m.ms / 1000).toFixed(2)}s ·{" "}
-                      {m.tps.toFixed(1)} tok/s
+                      {m.tokens} tok · {(m.ms / 1000).toFixed(2)}s · {m.tps.toFixed(1)} tok/s
                     </div>
                   )}
                 </article>
@@ -484,12 +571,12 @@ export default function LiveDemo() {
               className={styles.composer}
               onSubmit={(e) => {
                 e.preventDefault();
-                if (phase !== "generating") handleGenerate();
+                handleGenerate();
               }}
             >
               <textarea
                 className={styles.composerInput}
-                placeholder="Ask TinyGPT a question…"
+                placeholder={`Message ${model.name}…`}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
@@ -529,7 +616,7 @@ export default function LiveDemo() {
               type="button"
               className={styles.composerSend}
               onClick={() => {
-                setPhase(messages.length > 0 ? "ready" : "idle");
+                setPhase(loadedId === modelId ? "ready" : "idle");
                 setError(null);
               }}
             >

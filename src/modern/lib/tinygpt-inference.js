@@ -1,17 +1,12 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   TinyGPT2 in-browser inference engine.
+   TinyGPT2 / TinyGPT2.1 in-browser inference engine.
 
    Loads the ONNX model via onnxruntime-web (WebGPU primary, WASM fallback),
    handles tokenization with js-tiktoken (gpt2 BPE), and runs an autoregressive
-   generation loop with KV caching.
-
-   IMPORTANT: When you upload the converted .onnx to HuggingFace, set:
-     - MODEL_URL below to the full HF resolve URL
-     - IO_NAMES below to match the exact input/output names from your export
-
-   Adjust the IO_NAMES block to match what `onnx.load(...).graph.input/output`
-   reports for your converted file. The defaults assume a flat-tensor export
-   with the GQA layout (B, T, G, D) from torch.onnx.export.
+   generation loop with KV caching. Both models share the same architecture
+   and ONNX inputs/outputs (exported with scripts/export_onnx.py in the tinygpt
+   repo), so only the file URL differs. TinyGPT3 has its own engine in
+   tinygpt3-inference.js.
    ───────────────────────────────────────────────────────────────────────── */
 
 import * as ort from "onnxruntime-web/webgpu";
@@ -32,14 +27,16 @@ export const MODEL_CONFIG = {
   headDim: 64, // n_embd / n_head
 };
 
-// URL of the converted ONNX. Uses HuggingFace's /resolve/ endpoint which
-// streams the raw file with CORS enabled.
-// TinyGPT2.1-Chat: FineWeb-Edu pretraining + general SFT. Exported with export_onnx.py in the
-// tinygpt repo, same inputs/outputs as the older tinygpt2_web.onnx.
-export const MODEL_URL =
+// ONNX files on HuggingFace. The /resolve/ endpoint streams the raw file with CORS enabled.
+//   TinyGPT2:        OpenWebText pretraining + Alpaca-style SFT.
+//   TinyGPT2.1-Chat: FineWeb-Edu pretraining + general SFT.
+export const TINYGPT2_URL =
+  "https://huggingface.co/NotShrirang/tinygpt/resolve/main/tinygpt2_web.onnx";
+export const TINYGPT2_1_URL =
   "https://huggingface.co/NotShrirang/tinygpt/resolve/main/tinygpt2_1_chat_web.onnx";
+export const MODEL_URL = TINYGPT2_1_URL; // default
 
-// Approximate model file size for the UI progress display (in MB)
+// Approximate model file size for the UI progress display (in MB). Both files are the same size.
 export const MODEL_SIZE_MB = 536;
 
 // Tiktoken's gpt2 vocab covers IDs 0..50256. TinyGPT2's vocab is padded to
@@ -195,6 +192,7 @@ function buildAttnMask(seqNew, seqPast) {
 /* ──────── Model loading ──────── */
 
 let sessionCache = null;
+let sessionUrl = null;
 let backendCache = null;
 
 export async function detectBackend() {
@@ -318,14 +316,45 @@ export const DEFAULT_STOP_STRINGS = [
  * Load the ONNX model. Calls onProgress with {loaded, total} during download.
  * Returns the ort.InferenceSession.
  */
-export async function loadModel({ onProgress } = {}) {
-  if (sessionCache) return { session: sessionCache, backend: backendCache };
+export async function loadModel({ onProgress, url = MODEL_URL } = {}) {
+  if (sessionCache && sessionUrl === url) {
+    return { session: sessionCache, backend: backendCache };
+  }
+  await releaseModel(); // only one TinyGPT2-family model in memory at a time
 
   const backend = await detectBackend();
   backendCache = backend;
 
-  // Stream-download the ONNX so we can report progress.
-  const res = await fetch(MODEL_URL);
+  const buffer = await fetchWithProgress(url, onProgress);
+  const session = await ort.InferenceSession.create(buffer.buffer, {
+    executionProviders: [backend, "wasm"],
+    graphOptimizationLevel: "all",
+  });
+
+  sessionCache = session;
+  sessionUrl = url;
+  return { session, backend };
+}
+
+/** Free the loaded session (if any), so another model can use the memory. */
+export async function releaseModel() {
+  if (!sessionCache) return;
+  const s = sessionCache;
+  sessionCache = null;
+  sessionUrl = null;
+  try {
+    await s.release();
+  } catch (e) {
+    console.warn("[tinygpt] session release failed:", e);
+  }
+}
+
+/**
+ * Stream-download a file so the UI can show progress. Calls onProgress with
+ * { loaded, total }. Returns a Uint8Array.
+ */
+export async function fetchWithProgress(url, onProgress) {
+  const res = await fetch(url);
   if (!res.ok) throw new Error(`Model fetch failed: ${res.status}`);
   const total = Number(res.headers.get("content-length")) || 0;
   const reader = res.body.getReader();
@@ -344,15 +373,7 @@ export async function loadModel({ onProgress } = {}) {
     buffer.set(chunk, offset);
     offset += chunk.byteLength;
   }
-
-  // Build the session.
-  const session = await ort.InferenceSession.create(buffer.buffer, {
-    executionProviders: [backend, "wasm"],
-    graphOptimizationLevel: "all",
-  });
-
-  sessionCache = session;
-  return { session, backend };
+  return buffer;
 }
 
 /* ──────── Generation loop ──────── */
@@ -364,6 +385,7 @@ export async function loadModel({ onProgress } = {}) {
  * Returns final { fullText, tokenCount, totalMs, tokensPerSec }.
  *
  * `abortSignal` is a function returning true to stop generation early.
+ * `url` picks the model (defaults to the one already loaded).
  */
 export async function generate({
   prompt,
@@ -373,8 +395,9 @@ export async function generate({
   stopStrings = [],
   onToken,
   abortSignal,
+  url = sessionUrl || MODEL_URL,
 }) {
-  const { session } = await loadModel();
+  const { session } = await loadModel({ url });
 
   // Tokenize the prompt.
   const tok = getTokenizer();
@@ -580,7 +603,7 @@ export async function generate({
  * `await session.run(...)` cycle hogs the main thread and tokens appear in
  * one batch only when generation completes.
  */
-function yieldToBrowser() {
+export function yieldToBrowser() {
   return new Promise((resolve) => {
     if (typeof requestAnimationFrame === "function") {
       requestAnimationFrame(() => resolve());

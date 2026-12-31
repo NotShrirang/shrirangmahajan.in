@@ -135,16 +135,34 @@ const projects = [
     featured: true,
     summary: (
       <>
-        A <b>95M-parameter GPT</b> (RoPE, GQA, RMSNorm) pretrained from scratch
-        on one <b>8 GB RTX 3070 Ti</b>, using mixed precision, gradient
-        accumulation and fused kernels to fit. Instruction-tuned for chat and
-        served <b>in your browser</b> through ONNX and WebGPU.
+        A family of LLMs pretrained from scratch. The newest,{" "}
+        <b>TinyGPT3-369M</b>, is a Qwen3.5-style hybrid (Gated DeltaNet + gated
+        attention) tuned with SFT and DPO for multi-turn chat. It matches
+        Gemma-3-270M on zero-shot benchmarks with about 1000× fewer tokens. The
+        95M <b>TinyGPT2.1</b> runs <b>in your browser</b> through ONNX and
+        WebGPU.
       </>
     ),
     description: (
       <ul>
         <li>
-          Pretrained <strong>TinyGPT</strong>, a <strong>95M-parameter</strong>{" "}
+          Built <strong>TinyGPT3-369M</strong>, a hybrid model with the Qwen3.5
+          layer layout (3 <strong>Gated DeltaNet</strong> layers per gated
+          attention layer, GQA, partial RoPE). Pretrained it on{" "}
+          <strong>~6B tokens</strong> of web, code, math and textbook data with
+          Muon and a warmup-stable-decay schedule. Then SFT on long multi-turn chats and{" "}
+          <strong>DPO</strong> on 12.3K preference pairs. It scores{" "}
+          <b>47.1</b> average on 8 zero-shot benchmarks (Gemma-3-270M: 47.2,
+          GPT-2 Medium: 45.1). In a 9-turn chat memory test it beat
+          Qwen2.5-0.5B-Instruct and SmolLM2-360M-Instruct.
+        </li>
+        <li>
+          Wrote a plain PyTorch Gated DeltaNet (chunked delta rule) that gives
+          the same outputs as the Triton kernels, so TinyGPT3 serves on a free
+          CPU on <strong>Streamlit</strong>.
+        </li>
+        <li>
+          Pretrained <strong>TinyGPT2.1</strong>, a <strong>95M-parameter</strong>{" "}
           GPT (RoPE, GQA, RMSNorm), from scratch in PyTorch on{" "}
           <strong>3B tokens</strong> of FineWeb-Edu on one{" "}
           <strong>RTX 3070 Ti Laptop GPU (8GB VRAM)</strong>, using mixed

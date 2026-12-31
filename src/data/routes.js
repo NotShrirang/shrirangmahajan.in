@@ -59,7 +59,7 @@ export const staticRoutes = [
     changefreq: "monthly",
     priority: "0.9",
     description:
-      "TinyGPT is a 95M-parameter LLM pre-trained from scratch on a single 8GB GPU. Read its architecture and training details, or run it in your browser.",
+      "TinyGPT: LLMs pretrained from scratch. TinyGPT3-369M is a hybrid Gated DeltaNet chat model; the 95M TinyGPT2.1 runs in your browser. Architecture, training and benchmarks.",
   },
   {
     path: "/contact",

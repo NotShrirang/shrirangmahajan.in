@@ -426,6 +426,18 @@ export default function Home() {
               locally via WebGPU (or WASM fallback). Fluent English, often
               wrong facts — it's small.
             </p>
+            <p className={styles.sectionLede}>
+              New: <Link to="/tinygpt#tinygpt3">TinyGPT3-369M</Link>, a hybrid
+              Gated DeltaNet model tuned for multi-turn chat.{" "}
+              <a
+                href="https://tinygpt.streamlit.app/"
+                target="_blank"
+                rel="noreferrer noopener"
+              >
+                Chat with it on Streamlit
+              </a>
+              .
+            </p>
           </div>
 
           <aside className={styles.demoSpec} aria-label="Model spec">

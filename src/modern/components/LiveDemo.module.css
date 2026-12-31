@@ -50,31 +50,173 @@
     0 22px 60px -32px rgba(26, 23, 20, 0.45);
   min-height: 26rem;
 }
-.frame::before {
-  /* Subtle top window-chrome bar — looks like a terminal title strip. */
-  content: "tinygpt2 · WebGPU";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1.6rem;
+/* ─────────── Title bar ───────────
+   Window chrome: model tabs on the left, status and "New chat" on the right. */
+
+.titleBar {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--paper) 45%, transparent);
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.55rem 0.75rem;
   background: color-mix(in srgb, var(--ink) 80%, #000);
   border-bottom: 1px solid color-mix(in srgb, var(--paper) 12%, transparent);
-  z-index: 1;
+  flex-wrap: wrap;
+}
+
+.modelTabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border: 1px solid color-mix(in srgb, var(--paper) 14%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 88%, #000);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.modelTabs::-webkit-scrollbar {
+  display: none;
+}
+
+.modelTab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5ch;
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  color: color-mix(in srgb, var(--paper) 62%, transparent);
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.modelTab:hover:not(:disabled) {
+  color: var(--paper);
+  background: color-mix(in srgb, var(--paper) 8%, transparent);
+}
+.modelTab:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.modelTab:focus-visible {
+  outline: 1px solid var(--accent-bright);
+  outline-offset: 1px;
+}
+.modelTabActive,
+.modelTabActive:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--paper);
+}
+.modelTabName {
+  font-weight: 500;
+}
+.modelTabMeta {
+  font-size: 0.62rem;
+  opacity: 0.7;
+}
+
+.titleRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-left: auto;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--paper) 55%, transparent);
+  white-space: nowrap;
+}
+.statusDot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 25%, transparent);
+}
+.statusDotOn {
+  background: var(--accent-bright);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-bright) 20%, transparent);
+}
+
+.newChat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45ch;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--paper) 24%, transparent);
+  color: color-mix(in srgb, var(--paper) 80%, transparent);
+  padding: 0.38rem 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--fast) var(--ease);
+}
+.newChat span {
+  font-size: 0.9rem;
+  line-height: 1;
+}
+.newChat:hover:not(:disabled) {
+  border-color: var(--accent-bright);
+  color: var(--accent-bright);
+}
+.newChat:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Model card on the idle screen */
+.modelCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.modelCardHead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+.modelCardName {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 1.9rem;
+  line-height: 1;
+  color: var(--paper);
+}
+.modelCardMeta {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-bright);
+}
+.modelCardBlurb {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--paper) 70%, transparent);
+  max-width: 40rem;
 }
 
 /* ─────────── Idle state ─────────── */
 
 .idle {
-  padding: 3.5rem clamp(1.6rem, 4vw, 2.6rem) clamp(2rem, 4vw, 2.6rem);
+  padding: clamp(1.6rem, 4vw, 2.4rem) clamp(1.6rem, 4vw, 2.6rem) clamp(2rem, 4vw, 2.6rem);
   display: flex;
   flex-direction: column;
   gap: 1.8rem;
@@ -256,7 +398,7 @@
 /* ─────────── Loading ─────────── */
 
 .loading {
-  padding: 3.5rem clamp(1.8rem, 5vw, 3rem) clamp(2rem, 5vw, 3rem);
+  padding: clamp(2rem, 5vw, 3rem) clamp(1.8rem, 5vw, 3rem);
   display: flex;
   flex-direction: column;
   gap: 1.4rem;
@@ -316,51 +458,6 @@
   display: flex;
   flex-direction: column;
   height: clamp(32rem, 60vh, 42rem);
-  padding-top: 1.6rem; /* avoid overlap with .frame::before title strip */
-}
-
-.chatBar {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.7rem 1.25rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--paper) 12%, transparent);
-  background: color-mix(in srgb, var(--ink) 92%, #000);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--paper) 60%, transparent);
-}
-.chatBarDot {
-  display: inline-block;
-  width: 0.8rem;
-  height: 1px;
-  background: var(--accent-bright);
-}
-.chatBarLabel {
-  color: var(--paper);
-}
-.chatBarSep {
-  opacity: 0.35;
-}
-.chatBarClear {
-  margin-left: auto;
-  background: transparent;
-  border: 1px solid color-mix(in srgb, var(--paper) 22%, transparent);
-  color: color-mix(in srgb, var(--paper) 70%, transparent);
-  padding: 0.3rem 0.75rem;
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: all var(--fast) var(--ease);
-}
-.chatBarClear:hover {
-  border-color: var(--accent-bright);
-  color: var(--accent-bright);
 }
 
 /* ─────────── Transcript ─────────── */
@@ -687,15 +784,22 @@
   .chat {
     height: clamp(26rem, 75vh, 36rem);
   }
-  .chatBar {
-    padding: 0.7rem 1rem;
-    font-size: 0.66rem;
-    flex-wrap: wrap;
+  .titleBar {
+    padding: 0.5rem;
   }
-  .chatBarClear {
-    margin-left: auto;
-    font-size: 0.62rem;
-    padding: 0.3rem 0.65rem;
+  .modelTabs {
+    width: 100%;
+  }
+  .modelTab {
+    flex: 1;
+    justify-content: center;
+    padding: 0.45rem 0.6rem;
+  }
+  .modelTabMeta {
+    display: none;
+  }
+  .modelCardName {
+    font-size: 1.6rem;
   }
   .transcript {
     padding: 1.1rem;
