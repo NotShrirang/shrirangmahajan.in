@@ -154,7 +154,7 @@ const projects = [
           <strong>DPO</strong> on 12.3K preference pairs. It scores{" "}
           <b>47.1</b> average on 8 zero-shot benchmarks (Gemma-3-270M: 47.2,
           GPT-2 Medium: 45.1). In a 9-turn chat memory test it beat
-          Qwen2.5-0.5B-Instruct and SmolLM2-360M-Instruct.
+          SmolLM2-360M-Instruct and Gemma-3-270M-it.
         </li>
         <li>
           Wrote a plain PyTorch Gated DeltaNet (chunked delta rule) that gives

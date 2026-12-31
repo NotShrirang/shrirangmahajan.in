@@ -3,24 +3,21 @@ import { Link } from "react-router-dom";
 import styles from "./TinyGPT.module.css";
 import LiveDemo from "../components/LiveDemo";
 
-const SPECS = [
-  ["Parameters", "95M"],
-  ["Layers", "12"],
-  ["Embedding dim", "768"],
-  ["FFN dim", "2048"],
-  ["Query heads", "12"],
-  ["KV heads", "4  (GQA, ratio 3)"],
-  ["Hidden dim", "2048"],
-  ["Context", "512 tokens"],
-  ["Vocab", "50 304  (tiktoken gpt2)"],
-  ["Position", "Rotary (RoPE, θ = 10 000)"],
-  ["Normalization", "RMSNorm  (ε = 1e-6)"],
-  ["Activation", "GELU"],
-  ["Weight tying", "lm_head ↔ token_embedding"],
-  ["Pretrain corpus", "FineWeb-Edu  (3B tokens)"],
-  ["Optimizer", "Muon + AdamW"],
-  ["Hardware", "1 × RTX 3070 Ti Laptop  (8 GB)"],
-  ["Instruction tune", "smol-smoltalk + RAG + small talk  (495K)"],
+/* ──────── Data ──────── */
+
+// The three models in the demo, for the quick-reference card.
+const DEMO_MODELS = [
+  ["TinyGPT3", "369M · 285 MB"],
+  ["TinyGPT2.1 Chat", "95M · 536 MB"],
+  ["TinyGPT2", "95M · 536 MB"],
+];
+
+// One row per generation, oldest first.
+const FAMILY = [
+  ["TinyGPT", "51M · TinyStories. Learned to write short children's stories."],
+  ["TinyGPT2", "95M · OpenWebText, then Alpaca-style SFT. The first one that follows instructions."],
+  ["TinyGPT2.1", "95M · 3B tokens of FineWeb-Edu, then chat and RAG fine-tunes. Trained on a laptop GPU."],
+  ["TinyGPT3", "369M · hybrid Gated DeltaNet, ~6B tokens, long-chat SFT and DPO. Remembers the chat."],
 ];
 
 const SPECS_V3 = [
@@ -38,33 +35,122 @@ const SPECS_V3 = [
   ["Post-training", "Long multi-turn chat SFT, then DPO"],
 ];
 
-const BENCH_V3 = [
-  ["Qwen2.5-0.5B-Instruct", "18T", "56.8"],
-  ["SmolLM2-360M-Instruct", "4T", "51.1"],
-  ["Gemma-3-270M-it", "6T", "47.2"],
-  ["TinyGPT3-369M", "~6B", "47.1"],
-  ["GPT-2 Medium (355M)", "WebText", "45.1"],
-  ["TinyGPT2.1-Chat (95M)", "3B", "41.5"],
+// Zero-shot lm-eval scores (%). Same harness for every model.
+const BENCH_COLS = ["MMLU", "HellaSwag", "ARC-E", "ARC-C", "PIQA", "Wino", "SciQ", "LAMBADA", "Avg"];
+const BENCH_ROWS = [
+  { name: "SmolLM2-360M-Instruct", params: "360M", tokens: "4T", v: [23.7, 56.5, 49.2, 33.7, 71.4, 57.6, 65.9, 50.4, 51.1] },
+  { name: "Gemma-3-270M-it", params: "270M", tokens: "6T", v: [25.1, 39.4, 50.6, 27.3, 66.9, 52.4, 77.9, 37.9, 47.2] },
+  { name: "TinyGPT3-369M (DPO)", params: "369M", tokens: "~6B", v: [24.9, 39.7, 51.0, 27.2, 65.8, 53.7, 78.0, 36.8, 47.1], ours: true },
+  { name: "TinyGPT3-369M (base)", params: "369M", tokens: "~6B", v: [24.4, 38.1, 48.2, 26.2, 65.0, 51.9, 74.7, 30.1, 44.8], ours: true },
+  { name: "GPT-2 Medium", params: "355M", tokens: "WebText", v: [22.9, 39.4, 43.6, 25.0, 66.4, 53.1, 67.2, 43.0, 45.1] },
+  { name: "TinyGPT2.1-Chat", params: "95M", tokens: "3B", v: [25.1, 30.4, 42.2, 25.8, 59.0, 50.0, 76.3, 23.2, 41.5], ours: true },
+];
+
+// Generation tests. null = not run.
+const TEST_COLS = ["9-turn chat (of 5)", "10 questions (of 10)", "GRE essay (of 6)"];
+const TEST_ROWS = [
+  { name: "TinyGPT3-369M (DPO)", v: [4, 4.5, 2.2], ours: true },
+  { name: "SmolLM2-360M-Instruct", v: [3, 5, 3.0] },
+  { name: "Gemma-3-270M-it", v: [1.5, 7.5, 2.6] },
+  { name: "TinyGPT3-369M (base)", v: [0.5, 3, null], ours: true },
+  { name: "TinyGPT2.1-Chat", v: [0, 0.5, 0.6], ours: true },
+  { name: "GPT-2 Medium", v: [0, 0, 0.6] },
+];
+
+const SPECS_V21 = [
+  ["Parameters", "95M"],
+  ["Layers", "12 · 768 dim"],
+  ["Attention", "GQA · 12 Q / 4 KV heads"],
+  ["Position / norm", "RoPE · RMSNorm"],
+  ["Context", "512 tokens"],
+  ["Vocab", "50 304  (tiktoken gpt2)"],
+  ["Pretrain corpus", "FineWeb-Edu  (3B tokens)"],
+  ["Hardware", "1 × RTX 3070 Ti Laptop  (8 GB)"],
+  ["Instruction tune", "smol-smoltalk + RAG + small talk  (495K)"],
 ];
 
 const LINKS = [
-  {
-    label: "GitHub  ·  source code",
-    href: "https://github.com/NotShrirang/tinygpt",
-  },
-  {
-    label: "HuggingFace  ·  model weights",
-    href: "https://huggingface.co/NotShrirang/tinygpt",
-  },
-  {
-    label: "Streamlit demo  ·  chat with TinyGPT3-369M",
-    href: "https://tinygpt.streamlit.app/",
-  },
-  {
-    label: "Blog  ·  Pre-training a 95M LLM on a consumer GPU",
-    href: "/blogs/pretraining-95m-llm-consumer-gpu",
-  },
+  { label: "GitHub  ·  source code", href: "https://github.com/NotShrirang/tinygpt" },
+  { label: "HuggingFace  ·  weights and ONNX files", href: "https://huggingface.co/NotShrirang/tinygpt" },
+  { label: "Streamlit  ·  chat with TinyGPT3-369M", href: "https://tinygpt.streamlit.app/" },
+  { label: "Blog  ·  Pre-training a 95M LLM on a consumer GPU", href: "/blogs/pretraining-95m-llm-consumer-gpu" },
 ];
+
+/* ──────── Small pieces ──────── */
+
+function SectionHead({ num, label, title, children }) {
+  return (
+    <div className={styles.sectionHead}>
+      <div className={styles.sectionLabel}>
+        <span className={styles.sectionNum}>{num}</span>
+        <span className={styles.sectionLabelText}>{label}</span>
+      </div>
+      <h2 className={styles.sectionTitle}>{title}</h2>
+      {children && <p className={styles.sectionLede}>{children}</p>}
+    </div>
+  );
+}
+
+function Specs({ rows }) {
+  return (
+    <dl className={styles.specs}>
+      {rows.map(([k, v]) => (
+        <div className={styles.specRow} key={k}>
+          <dt className={styles.specKey}>{k}</dt>
+          <dd className={styles.specVal}>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A score table. The best value in each column is bold; our models get a tinted row. */
+function ScoreTable({ label, lead, cols, rows, digits = 1 }) {
+  const best = cols.map((_, c) => Math.max(...rows.map((r) => r.v[c] ?? -Infinity)));
+  const fmt = (x) => (x === null ? "–" : digits === 0 ? String(x) : x.toFixed(digits));
+  return (
+    <div className={styles.tableWrap}>
+      <table className={styles.scoreTable} aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col">Model</th>
+            {lead.map((h) => (
+              <th scope="col" key={h} className={styles.colMeta}>
+                {h}
+              </th>
+            ))}
+            {cols.map((c) => (
+              <th scope="col" key={c}>
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.name} className={r.ours ? styles.rowOurs : undefined}>
+              <th scope="row">{r.name}</th>
+              {(r.lead || []).map((x, i) => (
+                <td key={i} className={styles.colMeta}>
+                  {x}
+                </td>
+              ))}
+              {r.v.map((x, c) => (
+                <td key={c} className={x !== null && x === best[c] ? styles.best : undefined}>
+                  {fmt(x)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const ext = { target: "_blank", rel: "noreferrer noopener" };
+
+/* ──────── Page ──────── */
 
 export default function TinyGPT() {
   useEffect(() => {
@@ -78,386 +164,342 @@ export default function TinyGPT() {
         <div className={styles.heroText}>
           <div className={styles.heroKicker}>
             <span className={styles.kickerDot} />
-            <span>An LLM I trained from scratch</span>
+            <span>Language models I train from scratch</span>
           </div>
           <h1 className={styles.heroTitle}>
             TinyGPT<sup className={styles.heroStar}>*</sup>
           </h1>
           <p className={styles.heroLede}>
-            A family of language models I pretrain from scratch. The newest,{" "}
-            <a href="#tinygpt3"><strong>TinyGPT3-369M</strong></a>, is a hybrid
-            Gated DeltaNet model that holds a multi-turn chat.
+            A family of small language models, each one pretrained from
+            scratch: no borrowed weights. The newest,{" "}
+            <a href="#tinygpt3">
+              <strong>TinyGPT3-369M</strong>
+            </a>
+            , is a hybrid Gated DeltaNet model that holds a multi-turn chat
+            and scores close to Gemma-3-270M on zero-shot benchmarks.
           </p>
           <p className={styles.heroLede}>
-            The one below is <strong>TinyGPT2.1</strong>, a{" "}
-            <strong>95M-parameter</strong> language model, pretrained
-            from scratch on <strong>3B tokens of FineWeb-Edu</strong>{" "}
-            with a single <strong>RTX 3070 Ti Laptop GPU (8 GB VRAM)</strong>,
-            instruction-tuned for chat, and ONNX-converted so it
-            runs <em>locally in your browser</em>.
+            All three chat models run <em>in your browser</em> below. The
+            weights download once and nothing you type leaves the page.
           </p>
           <p className={styles.heroFoot}>
             <span className={styles.heroStarInline}>*</span> small enough to
-            fit on a consumer GPU; large enough to write a real sentence.
+            run on a laptop; large enough to hold a conversation.
           </p>
         </div>
 
-        {/* Desktop-only code preview card — shows the model in 6 lines of
-            Python. Visually echoes the dark terminal of the live demo. */}
+        {/* Desktop-only card: how to chat with the models locally. */}
         <aside className={styles.heroSide} aria-hidden="true">
           <div className={styles.codeCard}>
             <div className={styles.codeCardChrome}>
               <span className={styles.codeDot} />
               <span className={styles.codeDot} />
               <span className={styles.codeDot} />
-              <span className={styles.codeFile}>example.py</span>
+              <span className={styles.codeFile}>terminal</span>
             </div>
             <pre className={styles.codeBlock}>
-              <span className={styles.codeLine}>
-                <span className={styles.kw}>from</span>{" "}
-                <span className={styles.mod}>tinygpt</span>{" "}
-                <span className={styles.kw}>import</span>{" "}
-                <span className={styles.cls}>TinyGPT2</span>
-              </span>
+              <span className={styles.cm}># clone, install, chat</span>
+              {"\n"}
+              <span className={styles.op}>$</span> <span className={styles.fn}>git clone</span>{" "}
+              <span className={styles.str}>github.com/NotShrirang/tinygpt</span>
+              {"\n"}
+              <span className={styles.op}>$</span> <span className={styles.fn}>uv pip install</span>{" "}
+              <span className={styles.arg}>-e</span> .
+              {"\n"}
+              <span className={styles.op}>$</span> <span className={styles.fn}>python</span>{" "}
+              <span className={styles.mod}>inference.py</span>
               {"\n\n"}
-              <span className={styles.codeLine}>
-                model{" "}
-                <span className={styles.op}>=</span>{" "}
-                <span className={styles.cls}>TinyGPT2</span>
-                <span className={styles.op}>.</span>
-                <span className={styles.fn}>from_pretrained</span>(
-              </span>
-              {"\n    "}
-              <span className={styles.str}>
-                "tinygpt2_ckpt.pth"
-              </span>
-              {"\n)"}
+              <span className={styles.op}>&gt;</span> <span className={styles.kw}>/model</span>{" "}
+              <span className={styles.cls}>TinyGPT3-369M</span>
+              {"\n"}
+              <span className={styles.op}>&gt;</span> My name is Sam.
+              {"\n"}
+              <span className={styles.op}>&gt;</span> What's my name?
+              {"\n"}
+              <span className={styles.str}>Your name is Sam.</span>
               {"\n\n"}
-              <span className={styles.codeLine}>
-                <span className={styles.fn}>print</span>(
-                model<span className={styles.op}>.</span>
-                <span className={styles.fn}>generate</span>(
-              </span>
-              {"\n    "}
-              <span className={styles.str}>"What is attention?"</span>
-              {","}
-              {"\n    "}
-              <span className={styles.arg}>max_new_tokens</span>
-              <span className={styles.op}>=</span>
-              <span className={styles.num}>40</span>
-              {",\n))"}
-              {"\n\n"}
-              <span className={styles.cm}># 95 308 544 params · all yours</span>
+              <span className={styles.cm}># 369M params · runs on CPU</span>
               <span className={styles.cursor} aria-hidden="true" />
             </pre>
           </div>
           <div className={styles.heroSideFooter}>
             <span className={styles.heroSideDot} />
-            <a
-              href="https://github.com/NotShrirang/tinygpt"
-              target="_blank"
-              rel="noreferrer noopener"
-              className={styles.heroSideLink}
-            >
+            <a href="https://github.com/NotShrirang/tinygpt" {...ext} className={styles.heroSideLink}>
               github.com/NotShrirang/tinygpt
             </a>
           </div>
         </aside>
       </header>
 
-      {/* ─────────────────────────── LIVE DEMO ─────────────────────────── */}
+      {/* ─────────────────────────── 01 · TRY IT ─────────────────────────── */}
       <section className={styles.section} id="demo">
         <div className={styles.twoCol}>
-          <div className={styles.sectionHead}>
-            <div className={styles.sectionLabel}>
-              <span className={styles.sectionNum}>01</span>
-              <span className={styles.sectionLabelText}>Try it</span>
-            </div>
-            <h2 className={styles.sectionTitle}>
-              Run it <em>right now</em>, in this tab.
-            </h2>
-            <p className={styles.sectionLede}>
-              Click to download the ONNX weights (~536 MB, cached on first
-              load). Inference runs entirely on your device via WebGPU,
-              with WASM fallback. Nothing about your prompts leaves the
-              page.
-            </p>
-          </div>
+          <SectionHead num="01" label="Try it" title={<>Run them <em>right now</em>, in this tab.</>}>
+            Pick a model and load it. The ONNX file downloads once and your
+            browser caches it. Inference runs on your device with WebGPU, or
+            on the CPU with WASM when WebGPU is not available.
+          </SectionHead>
 
-          {/* Quick-reference card — fills the right side and tells the
-              visitor what they're about to load, in 5 lines. */}
           <aside className={styles.refCard} aria-hidden="true">
-            <div className={styles.refHead}>Quick reference</div>
+            <div className={styles.refHead}>In the demo</div>
             <dl className={styles.refList}>
-              <div className={styles.refRow}>
-                <dt>Parameters</dt>
-                <dd>95M</dd>
-              </div>
-              <div className={styles.refRow}>
-                <dt>Download</dt>
-                <dd>~536 MB · once</dd>
-              </div>
-              <div className={styles.refRow}>
-                <dt>Backend</dt>
-                <dd>WebGPU / WASM</dd>
-              </div>
-              <div className={styles.refRow}>
-                <dt>Speed</dt>
-                <dd>~5–15 tok/s</dd>
-              </div>
+              {DEMO_MODELS.map(([name, meta]) => (
+                <div className={styles.refRow} key={name}>
+                  <dt>{name}</dt>
+                  <dd>{meta}</dd>
+                </div>
+              ))}
               <div className={styles.refRow}>
                 <dt>Privacy</dt>
                 <dd>local-only</dd>
               </div>
             </dl>
             <div className={styles.refFoot}>
-              Fluent English · often wrong facts — it's 95M.
+              Speed depends on your device. On a CPU, TinyGPT3 writes a
+              couple of tokens per second.
             </div>
           </aside>
         </div>
         <LiveDemo />
       </section>
 
-      {/* ─────────────────────────── TINYGPT3 ─────────────────────────── */}
-      <section className={styles.section} id="tinygpt3">
-        <div className={styles.sectionHead}>
-          <div className={styles.sectionLabel}>
-            <span className={styles.sectionNum}>02</span>
-            <span className={styles.sectionLabelText}>TinyGPT3-369M</span>
-          </div>
-          <h2 className={styles.sectionTitle}>
-            The newest one: a <em>hybrid</em> that remembers the chat.
-          </h2>
-          <p className={styles.sectionLede}>
-            369M parameters with the same layer layout as Qwen3.5: three{" "}
-            <strong>Gated DeltaNet</strong> layers (linear attention with a
-            fixed-size memory) for every one <strong>gated attention</strong>{" "}
-            layer. Pretrained on about <strong>6B tokens</strong>, then tuned
-            on long multi-turn chats and DPO.{" "}
-            <a
-              href="https://tinygpt.streamlit.app/"
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              Chat with it on Streamlit
-            </a>
-            .
-          </p>
-        </div>
-
+      {/* ─────────────────────────── 02 · FAMILY ─────────────────────────── */}
+      <section className={styles.section} id="family">
         <div className={styles.twoCol}>
+          <SectionHead num="02" label="The family" title={<>Four models, <em>each one bigger</em> and better trained.</>}>
+            Each generation fixed what the last one could not do. TinyGPT2
+            learned to follow instructions. TinyGPT2.1 got better data.
+            TinyGPT3 got a modern architecture, a real data mix and training
+            for long chats.
+          </SectionHead>
           <div className={styles.prose}>
-            <dl className={styles.specs}>
-              {SPECS_V3.map(([k, v]) => (
-                <div className={styles.specRow} key={k}>
-                  <dt className={styles.specKey}>{k}</dt>
-                  <dd className={styles.specVal}>{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <p style={{ marginTop: "2rem" }}>What changed from TinyGPT2.1:</p>
             <ul>
-              <li>
-                <strong>Hybrid layers.</strong> Gated DeltaNet keeps a
-                fixed-size state, so memory does not grow with the context.
-                One full attention layer in four handles exact recall.
-              </li>
-              <li>
-                <strong>A real data mix.</strong> FineWeb-Edu, DCLM, code,
-                FineMath, Cosmopedia and SmolTalk, packed with document
-                masking, with Muon and a warmup-stable-decay schedule.
-              </li>
-              <li>
-                <strong>Chat that remembers.</strong> SFT on long chats from
-                UltraChat and WildChat plus 10K &ldquo;memory&rdquo; chats
-                that end with a question about the chat itself, then DPO on
-                12.3K preference pairs (reward accuracy 0.75).
-              </li>
-              <li>
-                <strong>Runs on CPU.</strong> Training uses Triton kernels.
-                For inference there is a plain PyTorch version of Gated
-                DeltaNet that gives the same outputs, so the Streamlit demo
-                runs on a free CPU.
-              </li>
-            </ul>
-            <p>
-              In a 9-turn chat test it recalled the previous question, the
-              user&rsquo;s name and edited its own haiku on request (4 of 5
-              checks). Qwen2.5-0.5B and SmolLM2-360M got 3, Gemma-3-270M
-              got 1.5. It still makes up facts: it is a small model.
-            </p>
-          </div>
-
-          <aside className={styles.refCard}>
-            <div className={styles.refHead}>Zero-shot average · 8 benchmarks</div>
-            <dl className={styles.refList}>
-              {BENCH_V3.map(([name, tokens, avg]) => (
-                <div className={styles.refRow} key={name}>
-                  <dt>
-                    {name.startsWith("TinyGPT3") ? <strong>{name}</strong> : name}
-                  </dt>
-                  <dd>
-                    {avg} · {tokens}
-                  </dd>
-                </div>
+              {FAMILY.map(([name, text]) => (
+                <li key={name}>
+                  <strong>{name}.</strong> {text}
+                </li>
               ))}
-            </dl>
-            <div className={styles.refFoot}>
-              Score · pretraining tokens. MMLU, HellaSwag, ARC-E/C, PIQA,
-              WinoGrande, SciQ, LAMBADA. Matches Gemma-3-270M with about
-              1000× fewer tokens.
-            </div>
-          </aside>
+            </ul>
+          </div>
         </div>
       </section>
 
-      {/* ─────────────────────────── SPECS ─────────────────────────── */}
-      <section className={styles.section} id="specs">
-        <div className={styles.sectionHead}>
-          <div className={styles.sectionLabel}>
-            <span className={styles.sectionNum}>03</span>
-            <span className={styles.sectionLabelText}>TinyGPT2.1 architecture</span>
-          </div>
-          <h2 className={styles.sectionTitle}>
-            A modern decoder-only transformer, <em>shrunk down.</em>
-          </h2>
-          <p className={styles.sectionLede}>
-            Same building blocks as Llama / Mistral — Grouped-Query
-            Attention, Rotary positions, RMSNorm — with weight tying
-            between the embedding and the LM head to keep the parameter
-            count honest.
-          </p>
-        </div>
+      {/* ─────────────────────────── 03 · TINYGPT3 ─────────────────────────── */}
+      <section className={styles.section} id="tinygpt3">
+        <SectionHead num="03" label="TinyGPT3-369M" title={<>A <em>hybrid</em>: linear attention with a little full attention.</>}>
+          TinyGPT3 uses the same layer layout as Qwen3.5. Three{" "}
+          <strong>Gated DeltaNet</strong> layers (linear attention with a
+          fixed-size memory) for every one <strong>gated attention</strong>{" "}
+          layer. The DeltaNet state does not grow with the context, and the
+          attention layers handle exact recall.
+        </SectionHead>
 
         <div className={styles.twoCol}>
-          <dl className={styles.specs}>
-            {SPECS.map(([k, v]) => (
-              <div className={styles.specRow} key={k}>
-                <dt className={styles.specKey}>{k}</dt>
-                <dd className={styles.specVal}>{v}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className={styles.prose}>
+            <Specs rows={SPECS_V3} />
+            <p style={{ marginTop: "2rem" }}>What else changed from TinyGPT2.1:</p>
+            <ul>
+              <li>
+                <strong>A real data mix.</strong> FineWeb-Edu, DCLM, code,
+                FineMath, Cosmopedia and SmolTalk, packed with document
+                masking so documents do not see each other.
+              </li>
+              <li>
+                <strong>Modern training.</strong> Muon for the matrices,
+                AdamW for the rest, a warmup-stable-decay schedule and
+                multi-token prediction heads during pretraining.
+              </li>
+              <li>
+                <strong>Runs anywhere.</strong> Training uses Triton
+                kernels. For inference there is a plain PyTorch Gated
+                DeltaNet that gives the same outputs, so it runs on a CPU.
+              </li>
+            </ul>
+          </div>
 
-          {/* TinyGPT2 architecture diagram — vertical pipeline showing the
-              real forward pass, with the decoder block's internals exposed
-              and labeled with the actual TinyGPT2 dimensions. */}
+          {/* Forward pass of TinyGPT3, with the hybrid group exposed. */}
           <aside className={styles.archPipeline} aria-hidden="true">
             <div className={styles.archStage}>
-              <span className={styles.archStageName}>Tokens</span>
-              <span className={styles.archStageShape}>seq · int64</span>
-            </div>
-            <span className={styles.archConn} />
-
-            <div className={styles.archStage}>
               <span className={styles.archStageName}>Token Embedding</span>
-              <span className={styles.archStageShape}>50 304 × 768</span>
+              <span className={styles.archStageShape}>49 152 × 1024</span>
             </div>
             <span className={styles.archConn} />
 
             <div className={styles.archBlock}>
-              <span className={styles.archBlockBadge}>×&nbsp;12</span>
-              <span className={styles.archBlockName}>TinyGPT2 Block</span>
+              <span className={styles.archBlockBadge}>×&nbsp;6</span>
+              <span className={styles.archBlockName}>Hybrid group</span>
               <div className={styles.archBlockSteps}>
-                <div className={styles.archStep}>
-                  <span className={styles.archStepName}>RMSNorm</span>
-                </div>
-                <div className={`${styles.archStep} ${styles.archStepAttn}`}>
-                  <span className={styles.archStepName}>GQA · RoPE</span>
-                  <span className={styles.archStepShape}>12 Q · 4 KV</span>
-                </div>
-                <div className={styles.archStepResidual}>
-                  <span>+ residual</span>
-                </div>
-                <div className={styles.archStep}>
-                  <span className={styles.archStepName}>RMSNorm</span>
+                <div className={`${styles.archStep} ${styles.archStepFfn}`}>
+                  <span className={styles.archStepName}>Gated DeltaNet</span>
+                  <span className={styles.archStepShape}>12 heads</span>
                 </div>
                 <div className={`${styles.archStep} ${styles.archStepFfn}`}>
-                  <span className={styles.archStepName}>FFN · GELU</span>
-                  <span className={styles.archStepShape}>768 → 2048 → 768</span>
+                  <span className={styles.archStepName}>Gated DeltaNet</span>
+                  <span className={styles.archStepShape}>state 128²</span>
+                </div>
+                <div className={`${styles.archStep} ${styles.archStepFfn}`}>
+                  <span className={styles.archStepName}>Gated DeltaNet</span>
+                  <span className={styles.archStepShape}>fixed size</span>
+                </div>
+                <div className={`${styles.archStep} ${styles.archStepAttn}`}>
+                  <span className={styles.archStepName}>Gated attention</span>
+                  <span className={styles.archStepShape}>8 Q · 2 KV</span>
                 </div>
                 <div className={styles.archStepResidual}>
-                  <span>+ residual</span>
+                  <span>each layer: mixer + SwiGLU</span>
                 </div>
               </div>
             </div>
             <span className={styles.archConn} />
 
             <div className={styles.archStage}>
-              <span className={styles.archStageName}>RMSNorm</span>
-            </div>
-            <span className={styles.archConn} />
-
-            <div className={styles.archStage}>
-              <span className={styles.archStageName}>LM Head</span>
+              <span className={styles.archStageName}>RMSNorm → LM Head</span>
               <span className={styles.archStageShape}>tied weight</span>
-            </div>
-            <span className={styles.archConn} />
-
-            <div className={styles.archStage}>
-              <span className={styles.archStageName}>Logits</span>
-              <span className={styles.archStageShape}>seq × 50 304</span>
             </div>
           </aside>
         </div>
       </section>
 
-      {/* ─────────────────────────── TRAINING ─────────────────────────── */}
-      <section className={styles.section} id="training">
-        <div className={styles.sectionHead}>
-          <div className={styles.sectionLabel}>
-            <span className={styles.sectionNum}>04</span>
-            <span className={styles.sectionLabelText}>TinyGPT2.1 pretraining</span>
-          </div>
-          <h2 className={styles.sectionTitle}>
-            Fitting a 95M model into <em>8 GB</em> of VRAM.
-          </h2>
-          <p className={styles.sectionLede}>
-            3B tokens of <strong>FineWeb-Edu</strong> in 16.6 hours, on a
-            single RTX 3070 Ti Laptop GPU — the same GPU you can buy used
-            for the price of one month of ChatGPT Pro.
-          </p>
-        </div>
+      {/* ─────────────────────────── 04 · CHAT ─────────────────────────── */}
+      <section className={styles.section} id="chat">
+        <SectionHead num="04" label="Chat that remembers" title={<>Trained on <em>long chats</em>, then DPO.</>} />
 
         <div className={styles.twoCol}>
           <div className={styles.prose}>
             <p>
-              The whole point of TinyGPT was the constraint. 95M
-              parameters in float32 is{" "}
-              <strong>380 MB just for the weights</strong> — before you
-              account for gradients, Adam's momentum + variance state
-              (which is <em>2×</em> the weights), activations, and the
-              KV cache. Naive training OOMs in seconds.
+              Most small chat models are tuned on one question and one
+              answer. They lose track as soon as you refer back to something.
+              So TinyGPT3 was tuned on <strong>long multi-turn chats</strong>{" "}
+              from UltraChat and WildChat, plus 10K &ldquo;memory&rdquo; chats
+              that end with a question about the chat itself. Then{" "}
+              <strong>DPO</strong> on 12.3K preference pairs taught it to
+              prefer the better of two answers.
             </p>
-            <p>The tricks that made it fit:</p>
-            <ul>
-              <li>
-                <strong>Mixed-precision (AMP)</strong> — forward in
-                float16 / bfloat16, master weights in float32, dynamic
-                loss scaling. Cuts activation memory roughly in half.
-              </li>
-              <li>
-                <strong>Gradient accumulation</strong> — micro-batches
-                that fit, accumulated to a sane effective batch size
-                before each optimizer step.
-              </li>
-              <li>
-                <strong>Fused linear + cross-entropy</strong> via the
-                Liger Triton kernel — skips materializing the
-                (seq × vocab) logits tensor during the loss, which is
-                otherwise the single biggest activation in the graph.
-              </li>
-              <li>
-                <strong>Gradient checkpointing</strong> on the
-                transformer blocks — recompute activations on the
-                backward pass instead of storing them.
-              </li>
-            </ul>
+            <p>
+              In a 9-turn chat test it recalled the previous question, the
+              user&rsquo;s name and edited its own haiku on request:{" "}
+              <strong>4 of 5 checks</strong>, the best of the models tested.
+              Before the long-chat SFT it got 0.5.
+            </p>
           </div>
 
-          {/* VRAM budget — row-based labeled bars. Each row: label · bar ·
-              size. Cleaner than cramming labels into a segmented bar. Bars
-              fade-in in sequence to suggest memory accumulating. */}
+          {/* The chat format, as the model sees it. */}
+          <aside className={styles.sftCard} aria-hidden="true">
+            <div className={styles.sftCardChrome}>
+              <span>chat format</span>
+            </div>
+            <pre className={styles.sftCode}>
+              <span className={styles.sftMuted}>&lt;|im_start|&gt;user</span>
+              {"\n"}
+              <span className={styles.sftSlot}>Hi, I&rsquo;m Shrirang.</span>
+              <span className={styles.sftMuted}>&lt;|im_end|&gt;</span>
+              {"\n"}
+              <span className={styles.sftMuted}>&lt;|im_start|&gt;assistant</span>
+              {"\n"}
+              Hi Shrirang! How can I help?
+              <span className={styles.sftMuted}>&lt;|im_end|&gt;</span>
+              {"\n"}
+              <span className={styles.sftMuted}>…</span>
+              {"\n"}
+              <span className={styles.sftMuted}>&lt;|im_start|&gt;user</span>
+              {"\n"}
+              <span className={styles.sftSlot}>What&rsquo;s my name?</span>
+              <span className={styles.sftMuted}>&lt;|im_end|&gt;</span>
+              {"\n"}
+              <span className={styles.sftMuted}>&lt;|im_start|&gt;assistant</span>
+              {"\n"}
+              <span className={styles.sftHighlight}>You said your name is Shrirang.</span>
+            </pre>
+            <div className={styles.sftStopHead}>Loss on</div>
+            <ul className={styles.sftStopList}>
+              <li>assistant turns only</li>
+            </ul>
+          </aside>
+        </div>
+      </section>
+
+      {/* ─────────────────────────── 05 · RESULTS ─────────────────────────── */}
+      <section className={styles.section} id="results">
+        <SectionHead num="05" label="How it compares" title={<>Close to Gemma-3-270M, with <em>1000× fewer</em> tokens.</>}>
+          Every model runs through the same tests. The best number in each
+          column is in bold, and the TinyGPT rows are tinted.
+        </SectionHead>
+
+        <h3 className={styles.tableTitle}>Zero-shot benchmarks · accuracy %</h3>
+        <ScoreTable
+          label="Zero-shot benchmark scores"
+          lead={["Params", "Tokens"]}
+          cols={BENCH_COLS}
+          rows={BENCH_ROWS.map((r) => ({ ...r, lead: [r.params, r.tokens] }))}
+        />
+        <p className={styles.tableNote}>
+          lm-eval harness, 0-shot. MMLU, WinoGrande and LAMBADA use accuracy,
+          the rest use length-normalized accuracy. MMLU is at chance (25%)
+          for every model here.
+        </p>
+
+        <h3 className={styles.tableTitle}>Chat, questions and essays</h3>
+        <ScoreTable label="Generation test scores" lead={[]} cols={TEST_COLS} rows={TEST_ROWS} digits={0} />
+        <div className={styles.prose}>
+          <ul className={styles.tableNoteList}>
+            <li>
+              <strong>9-turn chat.</strong> The same chat for every model, with
+              5 checks: the previous question, a reaction to &ldquo;Bruh&rdquo;,
+              a follow-up edit, the user&rsquo;s name and the question count.
+              No model got the count right.
+            </li>
+            <li>
+              <strong>10 questions.</strong> Science, a word problem, advice, a
+              book, code and geography. Scored 1, 0.5 or 0 per answer. Gemma
+              knows the most facts. TinyGPT3 still makes some up.
+            </li>
+            <li>
+              <strong>GRE essay.</strong> 5 &ldquo;Analyze an Issue&rdquo;
+              claims. All essays were shuffled with the model names hidden and
+              scored by one grader on the official 0-6 rubric. TinyGPT3 writes
+              organized 400-word essays but often switches sides and gives no
+              concrete examples.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      {/* ─────────────────────────── 06 · TINYGPT2.1 ─────────────────────────── */}
+      <section className={styles.section} id="tinygpt2-1">
+        <SectionHead num="06" label="TinyGPT2.1" title={<>A 95M model in <em>8 GB</em> of VRAM.</>}>
+          TinyGPT2.1 is a Llama-style decoder (GQA, RoPE, RMSNorm, tied
+          embeddings) pretrained on 3B tokens of FineWeb-Edu on a single
+          RTX 3070 Ti Laptop GPU.
+        </SectionHead>
+
+        <div className={styles.twoCol}>
+          <div className={styles.prose}>
+            <Specs rows={SPECS_V21} />
+            <p style={{ marginTop: "2rem" }}>
+              In float32, 95M parameters take 380 MB for the weights alone,
+              and Adam&rsquo;s state doubles that. These made it fit:
+            </p>
+            <ul>
+              <li>
+                <strong>Mixed precision.</strong> Forward pass in bf16, master
+                weights in fp32.
+              </li>
+              <li>
+                <strong>Fused linear + cross-entropy</strong> (Liger kernel),
+                so the full logits tensor is never stored.
+              </li>
+              <li>
+                <strong>Gradient checkpointing and accumulation</strong> for
+                a sane batch size in little memory.
+              </li>
+            </ul>
+            <p>
+              Then 2 epochs of SFT on 495K examples (smol-smoltalk, answering
+              from documents with citations, and small talk) with the loss on
+              the response only.
+            </p>
+          </div>
+
           <aside className={styles.memBudget} aria-hidden="true">
             <div className={styles.memBudgetHead}>
               <span className={styles.memBudgetTitle}>8 GB</span>
@@ -470,11 +512,7 @@ export default function TinyGPT() {
                 { label: "Activations + KV", width: 56, val: "~2 GB", tone: "acts" },
                 { label: "Buffer / headroom", width: 28, val: "~1 GB", tone: "free" },
               ].map((r, i) => (
-                <div
-                  key={r.label}
-                  className={styles.memRow}
-                  style={{ animationDelay: `${i * 150}ms` }}
-                >
+                <div key={r.label} className={styles.memRow} style={{ animationDelay: `${i * 150}ms` }}>
                   <span className={styles.memRowLabel}>{r.label}</span>
                   <span className={styles.memRowTrack}>
                     <span
@@ -489,192 +527,88 @@ export default function TinyGPT() {
             <div className={styles.memBudgetFooter}>
               <span className={styles.memBudgetDot} />
               <span>
-                Without AMP + checkpointing:{" "}
-                <strong>OOM by step 1.</strong>
+                Without AMP + checkpointing: <strong>OOM by step 1.</strong>
               </span>
             </div>
           </aside>
         </div>
       </section>
 
-      {/* ────────────────────── INSTRUCTION TUNING ────────────────────── */}
-      <section className={styles.section} id="sft">
-        <div className={styles.sectionHead}>
-          <div className={styles.sectionLabel}>
-            <span className={styles.sectionNum}>05</span>
-            <span className={styles.sectionLabelText}>Instruction tuning</span>
-          </div>
-          <h2 className={styles.sectionTitle}>
-            <em>495K chat examples</em>, response-only loss.
-          </h2>
-        </div>
+      {/* ─────────────────────────── 07 · BROWSER ─────────────────────────── */}
+      <section className={styles.section} id="onnx">
+        <SectionHead num="07" label="In the browser" title="PyTorch to ONNX to your device." />
 
         <div className={styles.twoCol}>
           <div className={styles.prose}>
             <p>
-              After pretraining, the base model was fine-tuned for 2 epochs
-              on <strong>495K examples</strong>: general instructions from{" "}
-              <strong>smol-smoltalk</strong>, answering from documents with
-              citations, and small talk (&ldquo;Hi&rdquo;, &ldquo;Who are
-              you?&rdquo;). It uses a
-              standard SFT loop with a critical detail:{" "}
-              <strong>response-only loss masking</strong> — the model is
-              only penalized for its predictions after the{" "}
-              <code>### Response:</code> marker, not for parroting the
-              instruction back.
+              Browsers cannot load a PyTorch checkpoint, so each model is
+              exported once to ONNX and run with{" "}
+              <a href="https://onnxruntime.ai/docs/tutorials/web/" {...ext}>
+                onnxruntime-web
+              </a>
+              .
             </p>
+            <ul>
+              <li>
+                <strong>TinyGPT2 and 2.1.</strong> RoPE is rewritten with real
+                cos/sin tables, because ONNX has no complex numbers. The KV
+                cache and the causal mask are plain inputs, so one graph does
+                both the prompt and each new token.
+              </li>
+              <li>
+                <strong>TinyGPT3.</strong> Weights are stored in 4 bits (283 MB
+                instead of 1.5 GB). Each DeltaNet layer passes its state in
+                and out of the graph like a KV cache. The prompt goes in 32
+                tokens at a time. Within each piece the DeltaNet update is
+                solved with plain matrix products, so it needs no special
+                kernels.
+              </li>
+            </ul>
             <p>
-              This same template is used in the browser demo — your input
-              gets wrapped before tokenization, and generation stops when
-              the model emits one of the stop tokens listed on the right.
+              Tokenization runs in the page too: <code>js-tiktoken</code> for
+              the TinyGPT2 models and <code>tokenizers.js</code> for TinyGPT3.
             </p>
           </div>
 
-          {/* Template + stop tokens card. Dark code block (like the demo
-              terminal) showing the actual Alpaca format, with the live
-              stop-token list beneath it. */}
-          <aside className={styles.sftCard} aria-hidden="true">
-            <div className={styles.sftCardChrome}>
-              <span>prompt.txt</span>
+          <aside className={styles.convPipeline} aria-hidden="true">
+            <div className={styles.convStep}>
+              <span className={styles.convStepIdx}>01</span>
+              <span className={styles.convStepFmt}>.pt</span>
+              <span className={styles.convStepName}>PyTorch weights</span>
+              <span className={styles.convStepMeta}>TinyGPT3 · 738 MB bf16</span>
             </div>
-            <pre className={styles.sftCode}>
-              <span className={styles.sftMuted}>### Instruction:</span>
-              {"\n"}
-              <span className={styles.sftSlot}>{"{user prompt}"}</span>
-              {"\n\n"}
-              <span className={styles.sftMuted}>### Response:</span>
-              {"\n"}
-              <span className={styles.sftHighlight}>
-                {"{model continues here}"}
-              </span>
-            </pre>
-            <div className={styles.sftStopHead}>Stop tokens</div>
-            <ul className={styles.sftStopList}>
-              <li>
-                <code>### Instruction:</code>
-              </li>
-              <li>
-                <code>### Response:</code>
-              </li>
-              <li>
-                <code>&lt;|endoftext|&gt;</code>
-              </li>
-            </ul>
+            <span className={styles.convArrow}>↓</span>
+            <div className={`${styles.convStep} ${styles.convStepActive}`}>
+              <span className={styles.convStepIdx}>02</span>
+              <span className={styles.convStepFmt}>.onnx</span>
+              <span className={styles.convStepName}>4-bit weights · state in / state out</span>
+              <span className={styles.convStepMeta}>HF Hub · 283 MB</span>
+            </div>
+            <span className={styles.convArrow}>↓</span>
+            <div className={styles.convStep}>
+              <span className={styles.convStepIdx}>03</span>
+              <span className={styles.convStepFmt}>WebGPU / WASM</span>
+              <span className={styles.convStepName}>onnxruntime-web</span>
+              <span className={styles.convStepMeta}>your device</span>
+            </div>
           </aside>
         </div>
       </section>
 
-      {/* ────────────────────── BROWSER INFERENCE ────────────────────── */}
-      <section className={styles.section} id="onnx">
-        <div className={styles.sectionHead}>
-          <div className={styles.sectionLabel}>
-            <span className={styles.sectionNum}>06</span>
-            <span className={styles.sectionLabelText}>Browser inference</span>
-          </div>
-          <h2 className={styles.sectionTitle}>
-            PyTorch checkpoint to ONNX to WebGPU.
-          </h2>
-        </div>
-
-        <div className={styles.twoCol}>
-        <div className={styles.prose}>
-          <p>
-            Browsers can't load <code>.pth</code> directly — pickle is a
-            code-execution format, no browser has a Python interpreter,
-            and even if they did the model code is needed too. So the
-            checkpoint is exported once, offline, to ONNX with three
-            specific changes that make a Llama-style architecture
-            web-friendly:
-          </p>
-          <ul>
-            <li>
-              <strong>RoPE rewritten in real arithmetic.</strong> The
-              original uses <code>torch.view_as_complex</code> — ONNX has
-              no complex tensor type. Replaced with cos/sin tables passed
-              as inputs, mathematically identical.
-            </li>
-            <li>
-              <strong>KV cache externalized as flat tensors.</strong> The
-              PyTorch forward returns a list of <code>(K, V)</code>{" "}
-              tuples; ONNX wants a flat signature. 24 paired tensors
-              (12 layers × 2) go in, 24 come out.
-            </li>
-            <li>
-              <strong>Causal mask as an explicit input,</strong> not
-              SDPA's <code>is_causal=True</code> flag. Lets one graph
-              handle both the prefill (multi-token) and decode (single
-              token + KV cache) phases.
-            </li>
-          </ul>
-          <p>
-            The resulting ONNX runs on{" "}
-            <a
-              href="https://onnxruntime.ai/docs/tutorials/web/"
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              onnxruntime-web
-            </a>
-            . WebGPU is the primary execution provider; WASM (CPU)
-            handles fallback. Tokenization on the browser side uses{" "}
-            <code>js-tiktoken</code> with the same <code>gpt2</code>{" "}
-            encoding the model was trained on.
-          </p>
-        </div>
-
-        {/* Conversion-pipeline visual: .pth → .onnx → WebGPU.
-            Each step is a card with format / size / runtime. */}
-        <aside className={styles.convPipeline} aria-hidden="true">
-          <div className={styles.convStep}>
-            <span className={styles.convStepIdx}>01</span>
-            <span className={styles.convStepFmt}>.pth</span>
-            <span className={styles.convStepName}>PyTorch checkpoint</span>
-            <span className={styles.convStepMeta}>local · 1.2 GB</span>
-          </div>
-          <span className={styles.convArrow}>↓</span>
-          <div className={`${styles.convStep} ${styles.convStepActive}`}>
-            <span className={styles.convStepIdx}>02</span>
-            <span className={styles.convStepFmt}>.onnx</span>
-            <span className={styles.convStepName}>
-              Real RoPE · flat KV · explicit mask
-            </span>
-            <span className={styles.convStepMeta}>HF Hub · ~536 MB</span>
-          </div>
-          <span className={styles.convArrow}>↓</span>
-          <div className={styles.convStep}>
-            <span className={styles.convStepIdx}>03</span>
-            <span className={styles.convStepFmt}>WebGPU</span>
-            <span className={styles.convStepName}>onnxruntime-web</span>
-            <span className={styles.convStepMeta}>your device</span>
-          </div>
-        </aside>
-        </div>
-      </section>
-
-      {/* ─────────────────────────── LINKS ─────────────────────────── */}
+      {/* ─────────────────────────── 08 · LINKS ─────────────────────────── */}
       <section className={styles.section} id="links">
-        <div className={styles.sectionHead}>
-          <div className={styles.sectionLabel}>
-            <span className={styles.sectionNum}>07</span>
-            <span className={styles.sectionLabelText}>Where it lives</span>
-          </div>
-          <h2 className={styles.sectionTitle}>
-            All <em>open source.</em>
-          </h2>
-        </div>
+        <SectionHead num="08" label="Where it lives" title={<>All <em>open source.</em></>} />
         <ul className={styles.linkList}>
           {LINKS.map((l) => {
             const internal = l.href.startsWith("/");
-            const props = internal
-              ? { to: l.href, as: Link }
-              : { href: l.href, target: "_blank", rel: "noreferrer noopener" };
             const Tag = internal ? Link : "a";
+            const props = internal ? { to: l.href } : { href: l.href, ...ext };
             return (
               <li key={l.href}>
                 <Tag {...props} className={styles.linkRow}>
                   <span className={styles.linkLabel}>{l.label}</span>
                   <span className={styles.linkArrow} aria-hidden="true">
-                    {internal ? "›" : "›"}
+                    ›
                   </span>
                 </Tag>
               </li>
@@ -683,7 +617,6 @@ export default function TinyGPT() {
         </ul>
       </section>
 
-      {/* ─────────────────────────── CLOSING ─────────────────────────── */}
       <footer className={styles.closing}>
         <p className={styles.closingPara}>
           Back to{" "}

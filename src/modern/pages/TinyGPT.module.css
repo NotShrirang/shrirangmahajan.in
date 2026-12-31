@@ -1032,6 +1032,86 @@
   border-bottom: 1px solid var(--accent);
 }
 
+/* ─────────────────────────── SCORE TABLES ─────────────────────────── */
+
+.tableTitle {
+  margin: 2.4rem 0 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+
+.scoreTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+.scoreTable th,
+.scoreTable td {
+  padding: 0.65rem 0.7rem;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--rule);
+}
+.scoreTable tbody tr:last-child th,
+.scoreTable tbody tr:last-child td {
+  border-bottom: none;
+}
+.scoreTable thead th {
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+.scoreTable th:first-child {
+  text-align: left;
+  padding-left: 0.2rem;
+}
+.scoreTable tbody th {
+  font-weight: 400;
+  color: var(--ink);
+}
+.colMeta {
+  color: var(--ink-mute);
+}
+.rowOurs {
+  background: color-mix(in srgb, var(--accent-soft) 30%, transparent);
+}
+.rowOurs th {
+  font-weight: 500 !important;
+}
+.best {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.tableNote {
+  margin: 0.8rem 0 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-style: italic;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  max-width: 44rem;
+}
+.tableNoteList {
+  margin-top: 1rem !important;
+  max-width: 48rem;
+}
+
 /* ─────────────────────────── MOBILE ─────────────────────────── */
 
 @media (max-width: 520px) {
